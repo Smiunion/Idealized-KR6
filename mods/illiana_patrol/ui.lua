@@ -1,0 +1,130 @@
+local config = require("mods.illiana_patrol.config")
+local Artwork = require("mods.illiana_patrol.artwork")
+local UI = {}
+local controls = {
+	{ template = "hero_illiana", artwork = "skills" },
+	{ template = "hero_bolin", artwork = "bolin" }
+}
+
+local function visible(view)
+	while view do
+		if view.hidden or view.alpha == 0 then return false end
+		view = view.parent
+	end
+	return true
+end
+
+function UI.bounds(owner, template)
+	template = template or "hero_illiana"
+	local gui, store = package.loaded.game_gui, owner.store
+	if not config.show_status or not gui or not gui.window or not store or store.paused or
+		store.game_over or store.game_won or owner.cinematic or
+		(GUI_MODE_CINEMATIC_LOCK ~= nil and gui.mode == GUI_MODE_CINEMATIC_LOCK) then return end
+	local group = gui.window:ci("hero_portraits_view")
+	for _, portrait in ipairs(group and group.children or {}) do
+		local hero = portrait.hero_entity
+		if hero and hero.template_name == template and not hero.pending_removal and
+			portrait.view_to_screen and portrait.size and visible(portrait) then
+			local left, top = portrait:view_to_screen(0, 0)
+			local right = portrait:view_to_screen(portrait.size.x, 0)
+			local width = math.max(32, math.min(48, (right - left) * 0.48))
+			local height = width * 141 / 157
+			local sw, sh = love.graphics.getWidth(), love.graphics.getHeight()
+			if top < 0 or top > sh or right < 0 or left > sw or right <= left then return end
+			return { x = math.max(4, math.min(sw - width - 4, (left + right - width) / 2)),
+				y = math.max(4, top - height - 6), width = width, height = height,
+				image_height = height, hero = hero }
+		end
+	end
+end
+
+local function inside(bounds, x, y)
+	return bounds and x >= bounds.x and x <= bounds.x + bounds.width and
+		y >= bounds.y and y <= bounds.y + bounds.height
+end
+
+function UI.mousepressed(owner, x, y, button)
+	local left, right = button == 1 or button == "l", button == 2 or button == "r"
+	if not left and not right then return false end
+	for _, control in ipairs(controls) do
+		if inside(UI.bounds(owner, control.template), x, y) then
+			if right and control.template ~= "hero_bolin" then return false end
+			owner.ui_pressed = left and 1 or 2
+			if right then owner:keypressed(config.bolin_mode_key, false)
+			elseif control.template == "hero_bolin" then owner:toggle_bolin()
+			else owner:keypressed(config.mode_key, false) end
+			return true
+		end
+	end
+	return false
+end
+
+function UI.mousereleased(owner, button)
+	local released = (button == 1 or button == "l") and 1 or (button == 2 or button == "r") and 2
+	if released and owner.ui_pressed == released then
+		owner.ui_pressed = nil
+		return true
+	end
+	return false
+end
+
+local function images(owner, name)
+	owner.ui_images = owner.ui_images or {}
+	if owner.ui_images[name] == nil then
+		local ok, images = pcall(Artwork.load, name)
+		owner.ui_images[name] = ok and images or false
+		if not ok then
+			print("[Illiana Patrol] UI artwork unavailable (" .. name .. "): " .. tostring(images))
+			owner.ui_asset_error = true
+		end
+	end
+	return owner.ui_images[name]
+end
+
+local function draw_rapid_mode(g, bounds, active)
+	local x, y, w, h = bounds.x, bounds.y, bounds.width, bounds.height
+	local alpha = active and 255 or 120
+	g.setLineWidth(math.max(1, w / 30))
+	g.setColor(255, 226, 110, alpha)
+	g.polygon("line", x + w * 0.27, y + 1, x + w * 0.73, y + 1,
+		x + w - 1, y + h / 2, x + w * 0.73, y + h - 1,
+		x + w * 0.27, y + h - 1, x + 1, y + h / 2)
+	local r = w * 0.15
+	local cx, cy = x + w - r - 1, y + r + 1
+	g.setColor(15, 24, 31, alpha)
+	g.circle("fill", cx, cy, r)
+	g.setColor(255, 226, 110, alpha)
+	g.circle("line", cx, cy, r)
+	for _, dx in ipairs({ -r * 0.45, r * 0.1 }) do
+		g.line(cx + dx, cy - r * 0.4, cx + dx + r * 0.35, cy, cx + dx, cy + r * 0.4)
+	end
+end
+
+function UI.draw(owner)
+	local g = love.graphics
+	for _, control in ipairs(controls) do
+		local bounds = UI.bounds(owner, control.template)
+		if bounds then
+			local available, active
+			if control.template == "hero_bolin" then
+				available, active = owner.compatible ~= false, owner.bolin_enabled
+			else
+				available, active = owner.enabled, owner.mode == "skills"
+			end
+			local pair = images(owner, control.artwork)
+			local image = pair and pair[available and active and "on" or "off"]
+			if image then
+				g.push("all")
+				g.origin()
+				g.setColor(255, 255, 255, available and 255 or 140)
+				Artwork.draw(g, image, bounds)
+				if control.template == "hero_bolin" and available and owner.bolin_rapid_only then
+					draw_rapid_mode(g, bounds, owner.bolin_enabled)
+				end
+				g.pop()
+			end
+		end
+	end
+end
+
+return UI

@@ -1,0 +1,165 @@
+dofile("modding/tests/bolin_harness.lua")
+local data = assert(loadfile("modding/scratch/runtime/ui/map_data.lua"))()
+assert(data.data_upgrades.hero_bolin.ulti.img == "hero_bolin_skill_icon_04")
+assert(data.data_upgrades.hero_illiana.ulti.img == "hero_illiana_skill_icon_06")
+local UI = require("mods.illiana_patrol.ui")
+local Artwork = require("mods.illiana_patrol.artwork")
+local config = require("mods.illiana_patrol.config")
+local hero = { template_name = "hero_illiana" }
+local owner = { store = {}, enabled = true, compatible = true, bolin_enabled = true, bolin_rapid_only = false, mode = "patrol" }
+local toggles, loads, draws, markers = 0, 0, {}, 0
+function owner:keypressed(key, repeated)
+	if key == config.bolin_mode_key then
+		if not repeated then self.bolin_rapid_only = not self.bolin_rapid_only end
+		return
+	end
+	assert(key == config.mode_key and not repeated)
+	toggles = toggles + 1
+	self.mode = self.mode == "skills" and "patrol" or "skills"
+end
+function owner:toggle_bolin() self.bolin_enabled = not self.bolin_enabled end
+local width, height, scale, offset = 1280, 720, 1, 0
+local group = { children = {} }
+local function portrait(entity, slot)
+	return { hero_entity = entity, parent = group, slot = slot, size = { x = 100, y = 100 },
+		view_to_screen = function(self, u, v)
+			return offset + scale * (20 + (self.slot - 1) * 108 + u), height - scale * (120 - v)
+		end }
+end
+local illiana = portrait(hero, 1)
+local bolin = portrait({ template_name = "hero_bolin" }, 2)
+local dinas = portrait({ template_name = "hero_denas" }, 5)
+local gui = { window = { ci = function(self, name) assert(name == "hero_portraits_view"); return group end } }
+package.loaded.game_gui = gui
+love = {
+	mouse = { getPosition = function() return 0, 0 end }, graphics = {
+		getWidth = function() return width end, getHeight = function() return height end,
+		push = function() end, pop = function() end, origin = function() end, setColor = function() end,
+		print = function() error("icon rendered text") end,
+		printf = function() error("icon rendered text") end,
+		rectangle = function() error("icon rendered a label or tooltip box") end,
+		setLineWidth = function() end,
+		polygon = function(mode) assert(mode == "line"); markers = markers + 1 end,
+		circle = function() end, line = function() end,
+		draw = function(image) draws[#draws + 1] = image.name end
+	} }
+function Artwork.load(name)
+	loads = loads + 2
+	return { on = { name = name .. "-on.png" }, off = { name = name .. "-off.png" } }
+end
+function Artwork.draw(g, button) g.draw(button) end
+local function check(view)
+	local b = assert(UI.bounds(owner, view.hero_entity.template_name))
+	local left, top = view:view_to_screen(0, 0)
+	local right = view:view_to_screen(view.size.x, 0)
+	assert(math.abs(b.x + b.width / 2 - (left + right) / 2) < 0.001, "icon not centered above its own portrait")
+	assert(b.y + b.height < top and b.x >= left and b.x + b.width <= right, "icon overlaps another slot or the portrait")
+	return b
+end
+group.children = { illiana, bolin }
+local original, bb = check(illiana), check(bolin)
+assert(not UI.mousepressed(owner, 40, height - 80, 1), "portrait click consumed")
+assert(not UI.mousepressed(owner, original.x + 2, original.y + 2, 2), "right click consumed")
+assert(UI.mousepressed(owner, original.x + 2, original.y + 2, 1) and toggles == 1 and owner.bolin_enabled)
+assert(not UI.mousereleased(owner, 2))
+assert(UI.mousereleased(owner, 1) and not UI.mousereleased(owner, 1))
+assert(UI.mousepressed(owner, bb.x + 2, bb.y + 2, 1) and not owner.bolin_enabled and owner.mode == "skills")
+assert(UI.mousereleased(owner, 1))
+UI.draw(owner)
+assert(draws[1] == "skills-on.png" and draws[2] == "bolin-off.png")
+owner.mode, owner.bolin_enabled = "patrol", true
+love.mouse.getPosition = function() return original.x + 2, original.y + 2 end
+UI.draw(owner)
+assert(draws[3] == "skills-off.png" and draws[4] == "bolin-on.png" and loads == 4)
+assert(markers == 0)
+owner:keypressed(config.bolin_mode_key, false)
+UI.draw(owner)
+assert(markers == 1 and draws[#draws] == "bolin-on.png" and owner.bolin_enabled,
+	"F6 state was not drawn independently of walk-A enablement")
+assert(UI.mousepressed(owner, bb.x + 2, bb.y + 2, 2) and not owner.bolin_rapid_only and owner.bolin_enabled)
+assert(not UI.mousereleased(owner, 1) and UI.mousereleased(owner, 2))
+UI.draw(owner)
+assert(markers == 1, "F6 OFF left the mode marker on screen")
+local roster = { illiana, bolin, portrait({ template_name = "hero_gerald" }, 3), portrait({ template_name = "hero_alleria" }, 4) }
+local permutations = 0
+local function permute(index)
+	if index <= #roster then
+		for j = index, #roster do
+			roster[index], roster[j] = roster[j], roster[index]
+			permute(index + 1)
+			roster[index], roster[j] = roster[j], roster[index]
+		end
+		return
+	end
+	permutations = permutations + 1
+	for _, zoom in ipairs({ 0.5, 1, 1.5, 2 }) do
+		scale, width, height, offset = zoom, 1280 * zoom, 720 * zoom, 12 * zoom
+		group.children = {}
+		for slot, view in ipairs(roster) do view.slot = slot; group.children[slot] = view end
+		group.children[5] = dinas
+		group.children[6] = { size = {} }
+		local a, b = check(illiana), check(bolin)
+		assert(a.x + a.width < b.x or b.x + b.width < a.x, "two icon hit areas overlap")
+		local mode, enabled = owner.mode, owner.bolin_enabled
+		local rapid = owner.bolin_rapid_only
+		assert(UI.mousepressed(owner, b.x + b.width / 2, b.y + b.height / 2, "r"))
+		assert(owner.bolin_rapid_only ~= rapid and owner.bolin_enabled == enabled and owner.mode == mode)
+		assert(UI.mousereleased(owner, "r"))
+		owner.bolin_rapid_only = rapid
+		assert(UI.mousepressed(owner, b.x + b.width / 2, b.y + b.height / 2, 1))
+		assert(owner.bolin_enabled ~= enabled and owner.mode == mode)
+		assert(UI.mousereleased(owner, 1))
+		owner.bolin_enabled = enabled
+		assert(UI.mousepressed(owner, a.x + a.width / 2, a.y + a.height / 2, 1))
+		assert(owner.mode ~= mode and owner.bolin_enabled == enabled)
+		assert(UI.mousereleased(owner, 1))
+		owner.mode = mode
+	end
+end
+permute(1)
+assert(permutations == 24)
+scale, width, height, offset = 1, 1280, 720, 0
+for _, key in ipairs({ "paused", "game_over", "game_won" }) do
+	owner.store[key] = true
+	assert(not UI.bounds(owner) and not UI.bounds(owner, "hero_bolin"))
+	owner.store[key] = nil
+end
+group.hidden = true
+assert(not UI.bounds(owner) and not UI.bounds(owner, "hero_bolin"))
+group.hidden, group.alpha = nil, 0
+assert(not UI.bounds(owner))
+group.alpha = nil
+hero.pending_removal = true
+assert(not UI.bounds(owner) and UI.bounds(owner, "hero_bolin"))
+hero.pending_removal = nil
+GUI_MODE_CINEMATIC_LOCK, gui.mode = 90, 90
+assert(not UI.bounds(owner) and not UI.bounds(owner, "hero_bolin"))
+gui.mode, owner.cinematic = nil, true
+assert(not UI.bounds(owner))
+owner.cinematic = nil
+group.children = { bolin, dinas }
+assert(not UI.bounds(owner) and UI.bounds(owner, "hero_bolin"))
+group.children = { illiana, bolin }
+owner.bolin_rapid_only, owner.bolin_enabled = true, false
+local before_markers = markers
+UI.draw(owner)
+assert(draws[#draws] == "bolin-off.png" and markers == before_markers + 1,
+	"disabled automation lost its stored skill-mode indication")
+owner.compatible, owner.enabled = false, false
+UI.draw(owner)
+assert(draws[#draws - 1] == "skills-off.png" and draws[#draws] == "bolin-off.png")
+assert(markers == before_markers + 1, "incompatible mode advertised active controls")
+owner.ui_images.skills = nil
+local load_artwork = Artwork.load
+Artwork.load = function(name)
+	if name == "skills" then loads = loads + 1; error("missing artwork fixture") end
+	return load_artwork(name)
+end
+local previous_draws = #draws
+UI.draw(owner)
+UI.draw(owner)
+assert(loads == 5 and owner.ui_asset_error and #draws == previous_draws + 2, "one broken icon affected the other or repeatedly retried")
+gui.window = nil
+assert(not UI.bounds(owner) and not UI.bounds(owner, "hero_bolin"))
+UI.draw(owner)
+print("PASS: native artwork; F6 marker and right-click skill mode; independent walk-A toggle; no text/tooltips; 24 four-hero orders x 4 scales plus story hero; hidden scenes and cache/fallback")

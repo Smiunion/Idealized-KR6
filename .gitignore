@@ -1,0 +1,15 @@
+/dist/
+/modding/originals/
+/modding/scratch/
+/modding/decompiled/
+/modding/vendor/
+**/__pycache__/
+*.pyc
+*.exe
+*.dll
+*.zip
+*.png
+*.jpg
+*.dat
+.DS_Store
+Thumbs.db
