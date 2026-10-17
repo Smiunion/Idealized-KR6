@@ -55,7 +55,7 @@ end
 
 -- Queue evidence is required: elapsed animation time alone cannot prove that a
 -- projectile survived the native windup. No projectile or cooldown is created here.
--- F7 only controls automatic landing; native ground casts also cancel their tail.
+-- Tail cancellation is independent of the V ground command and skill rotation.
 function Repeat.record(owner, entity, store)
 	local source = entity.bullet and store.entities[entity.bullet.source_id]
 	if not source or source.template_name ~= "decal_illiana_dragon" then return end

@@ -53,6 +53,10 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		M.states[hero].input_command = { mode = mode, target = target }
 	end
 	M.mode = "patrol"
+	if TEST_V_ONLY then
+		return dofile("modding/tests/v_only_harness.lua")(M, hero, dragon, store, tick, enemies,
+			events, feeds, step, move, templates)
+	end
 	if TEST_MANUAL_MARK then
 		return dofile("modding/tests/manual_mark_harness.lua")(M, hero, dragon, store, tick, enemies,
 			events, feeds, step, move, templates)
@@ -78,14 +82,14 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 			"native ground repeat created a managed rotation")
 		assert(M.mode == "patrol" and not dragon.chase and hero.pos ~= dragon.pos)
 		for _, event in ipairs(events) do
-			assert(event.ts == events[1].ts and event.ts < 0, "F7 OFF cast settled its cooldown")
+			assert(event.ts == events[1].ts and event.ts < 0, "fixture mode OFF cast settled its cooldown")
 			assert(event.x == events[1].x and event.y == events[1].y, "unmanaged repeat moved the hero")
 		end
 		local before = #events
 		move("flight", 420)
 		step(6)
 		assert(hero.pos == dragon.pos and #events <= before + 1, "native repeat blocked manual flight")
-		print(string.format("PASS: %d Hz F7 OFF, native ground mark repeats without V or managed rotation; manual flight preserved",
+		print(string.format("PASS: %d Hz fixture mode OFF, native ground mark repeats without V or managed rotation; manual flight preserved",
 			1 / store.tick_length))
 		return
 	end
@@ -161,13 +165,13 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 	M.mode = "skills"
 	before = #events
 	step(12)
-	assert(#events > before + 4 and not state.manual_ground, "F7 automatic landing did not enter repeat")
-	M:keypressed("f7", false)
+	assert(#events > before + 4 and not state.manual_ground, "fixture mode automatic landing did not enter repeat")
+	M.mode = M.mode == "skills" and "patrol" or "skills"
 	before = #events
 	step(5)
 	assert(M.mode == "patrol" and hero.pos == dragon.pos and #events <= before + 1,
-		"F7 OFF did not end automatic repeat and return to flight")
-	print("PASS: F7 automatic repeat and F7 OFF flight handoff")
+		"fixture mode OFF did not end automatic repeat and return to flight")
+	print("PASS: fixture mode automatic repeat and fixture mode OFF flight handoff")
 	if TEST_MELEE_RETREAT then
 		config.mark_kiting = false
 		M.mode, dragon.ranged.attacks[2].ts = "skills", -100

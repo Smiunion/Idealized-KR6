@@ -63,7 +63,7 @@ local bolin_on = H.M.bolin_enabled
 H.M:keypressed("space", false)
 assert(H.M.enabled and H.M.bolin_enabled == bolin_on)
 H.M:keypressed("f7", false)
-assert(H.M.mode == "skills" and H.M.enabled and H.M.bolin_enabled)
+assert(H.M.mode == "patrol" and H.M.enabled and H.M.bolin_enabled)
 H.tick(2)
 H.M:keypressed("f7", false)
 assert(H.M.mode == "patrol" and H.M.enabled and H.M.bolin_enabled)
@@ -72,7 +72,7 @@ local count = #H.projectiles
 H.tick(10)
 assert(H.M.bolin_enabled and H.M.enabled and hero.pos == dragon.pos and #H.projectiles > count)
 assert(H.M.bolin_states[H.hero], "skill switch disabled Bolin")
-print(string.format("PASS: four hero roster, Bolin in slot 3 and Illiana in slot 4; %d Illiana shots; only F7 toggles skills, both automations keep running", shots))
+print(string.format("PASS: four hero roster, Bolin in slot 3 and Illiana in slot 4; %d Illiana shots; retired F7 ignored, both automations keep running", shots))
 
 local mode, flight_route = H.M.mode, H.M.states[hero].route
 H.M:toggle_bolin()

@@ -1,3 +1,5 @@
+-- Scheduler fixtures inject ground windows directly to cover shared cast and
+-- pickup cleanup; no production shortcut or config enables automatic landing.
 local harness = dofile("modding/tests/original_scripts.lua")
 local U, SU, E, GR = harness.U, harness.SU, harness.E, harness.GR
 local M, store, paths = harness.M, harness.store, harness.paths
@@ -247,8 +249,8 @@ local function restored()
 		"lifecycle transition leaked reserved dragon skills")
 end
 reserve_breath()
-M:keypressed("f7", false)
-assert(state.reservations, "F7 released other skills before pickup")
+M.mode = M.mode == "skills" and "patrol" or "skills"
+assert(state.reservations, "fixture mode released other skills before pickup")
 M:before_tick(store)
 for _ = 1, 120 do
 	if state.anchor.x == 420 and state.route then break end
@@ -280,11 +282,11 @@ hero.nav_rally.new, hero.soldier.target_id = false, enemies[1].id
 Cycle.update(M, hero, state, store)
 assert(state.phase == "ground" and state.breath_open and not hero.nav_rally.new,
 	"committed cast escaped after a timeout or melee threat")
-M:keypressed("f7", false)
+M.mode = M.mode == "skills" and "patrol" or "skills"
 Cycle.update(M, hero, state, store)
 assert(state.phase == "patrol" and hero.nav_rally.new and not state.cast_committed,
-	"F7 did not cancel the pending cast")
-M:keypressed("f7", false)
+	"fixture mode did not cancel the pending cast")
+M.mode = M.mode == "skills" and "patrol" or "skills"
 state.phase = "ground"
 store.paused = true
 M:before_tick(store)
@@ -302,5 +304,5 @@ store.game_outcome = "win"
 M:before_tick(store)
 restored()
 assert(not state.route, "level end retained patrol state")
-print("PASS: committed wait, explicit F7 cancellation, pause, death and level-end restoration")
+print("PASS: committed wait, explicit fixture mode cancellation, pause, death and level-end restoration")
 kite_config.mark_kiting = saved_kiting

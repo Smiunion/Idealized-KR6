@@ -24,16 +24,17 @@ function TEST_BEFORE_DISABLE(M, hero, dragon, store, tick)
 	end
 	assert(state.recovering and not state.route and not dragon._illiana_patrol)
 	assert(hero.transfer.min_distance == 160, "recovery retained forced flight")
-	local arrived, full_at
+	local arrived, full_at, checked_retired_key
 	for _ = 1, 1200 do
 		tick(1)
 		if hero.pos ~= dragon.pos and not hero.nav_rally.new and hero.health.hp < 100 then
 			arrived = true
 			assert(state.recovering and not state.route, "resumed before native regeneration reached full HP")
 		end
-		if arrived and M.mode ~= "skills" then
+		if arrived and not checked_retired_key then
+			checked_retired_key = true
 			M:keypressed("f7", false)
-			assert(state.recovering, "F7 cancelled recovery")
+			assert(state.recovering and M.mode == "patrol", "retired F7 changed recovery or enabled automatic skills")
 		end
 		if hero.health.hp == 100 then full_at = full_at or store.tick_ts end
 		if full_at and hero.pos == dragon.pos and not state.recovering then break end

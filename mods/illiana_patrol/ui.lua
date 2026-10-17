@@ -3,7 +3,7 @@ local Artwork = require("mods.illiana_patrol.artwork")
 local UI = {}
 local controls = {
 	{ template = "hero_illiana", artwork = "mark", read_only = true },
-	{ template = "hero_illiana", artwork = "skills" },
+	{ template = "hero_illiana", artwork = "skills", read_only = true },
 	{ template = "hero_bolin", artwork = "bolin" }
 }
 
@@ -57,16 +57,22 @@ function UI.mousepressed(owner, x, y, button)
 	if not left and not right then return false end
 	for _, control in ipairs(controls) do
 		if inside(UI.bounds(owner, control.template, control.artwork), x, y) then
-			if right and control.template ~= "hero_bolin" then return false end
 			owner.ui_pressed = left and 1 or 2
 			if control.read_only then return true
 			elseif right then owner:keypressed(config.bolin_mode_key, false)
-			elseif control.template == "hero_bolin" then owner:toggle_bolin()
-			else owner:keypressed(config.mode_key, false) end
+			else owner:toggle_bolin() end
 			return true
 		end
 	end
 	return false
+end
+
+function UI.ground_active(owner, hero)
+	local state = owner.states and owner.states[hero]
+	if not owner.enabled or owner.compatible == false or not state or hero.pending_removal or
+		hero.health and hero.health.dead then return false end
+	if state.escape then return state.escape.mode == "ground" end
+	return state.manual_ground == true
 end
 
 function UI.progress(owner, hero, name)
@@ -130,7 +136,7 @@ function UI.draw(owner)
 			if control.template == "hero_bolin" then
 				available, active = owner.compatible ~= false, owner.bolin_enabled
 			else
-				available, active = owner.enabled, owner.mode == "skills"
+				available, active = owner.enabled, UI.ground_active(owner, bounds.hero)
 			end
 			local pair = images(owner, control.artwork)
 			local image = pair and pair[available and active and "on" or "off"]

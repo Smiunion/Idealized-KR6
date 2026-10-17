@@ -38,7 +38,7 @@ function TEST_BEFORE_DISABLE(M, hero, dragon, store, tick)
 	dragon.cast_ult=true
 	local route, target = state.route, hero.nav_rally.pos
 	M:keypressed("f7",false)
-	assert(M.enabled and M.mode=="skills" and state.route==route and hero.nav_rally.pos==target,
+	assert(M.enabled and M.mode=="patrol" and state.route==route and hero.nav_rally.pos==target,
 		"switching to skills rebuilt the route or interrupted a skill")
 	M:keypressed("f7",false)
 	assert(M.enabled and M.mode=="patrol" and dragon.cast_ult and state.route==route,

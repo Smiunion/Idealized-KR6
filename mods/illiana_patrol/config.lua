@@ -1,6 +1,5 @@
 return {
 	enabled = true,
-	mode_key = "f7",
 	ground_command_key = "v",
 	bolin_enabled = true,
 	bolin_mode_key = "f6",
@@ -8,7 +7,6 @@ return {
 	bolin_step_distance = 0,
 	curve_sample_step = 5,
 	air_boundary_margin = 12,
-	mode = "patrol",
 	flight_style = "hover",
 	patrol_radius = 130,
 	road_width_samples = 9,

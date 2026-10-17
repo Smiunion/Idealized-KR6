@@ -9,15 +9,15 @@ local config = require("mods.illiana_patrol.config")
 local hero = { template_name = "hero_illiana", dragon = { ranged = { attacks = { {}, { ts = -12, cooldown = 12 } } } },
 	timed_attacks = { list = { {}, {}, { ts = -35, cooldown = 35 } } } }
 local owner = { store = { tick_ts = 0 }, enabled = true, compatible = true, bolin_enabled = true, bolin_rapid_only = false, mode = "patrol" }
+local state = {}
+owner.states = { [hero] = state }
 local toggles, loads, draws, markers = 0, 0, {}, 0
 function owner:keypressed(key, repeated)
 	if key == config.bolin_mode_key then
 		if not repeated then self.bolin_rapid_only = not self.bolin_rapid_only end
 		return
 	end
-	assert(key == config.mode_key and not repeated)
-	toggles = toggles + 1
-	self.mode = self.mode == "skills" and "patrol" or "skills"
+	error("read-only Illiana UI dispatched a shortcut")
 end
 function owner:toggle_bolin() self.bolin_enabled = not self.bolin_enabled end
 local width, height, scale, offset = 1280, 720, 1, 0
@@ -74,15 +74,19 @@ assert(UI.mousepressed(owner, mark_bounds.x + 2, mark_bounds.y + 2, 1) and toggl
 	"read-only mark display toggled automatic landing")
 assert(UI.mousereleased(owner, 1))
 assert(not UI.mousepressed(owner, 40, height - 80, 1), "portrait click consumed")
-assert(not UI.mousepressed(owner, original.x + 2, original.y + 2, 2), "right click consumed")
-assert(UI.mousepressed(owner, original.x + 2, original.y + 2, 1) and toggles == 1 and owner.bolin_enabled)
+assert(UI.mousepressed(owner, original.x + 2, original.y + 2, 2), "read-only right click leaked to map")
+assert(UI.mousereleased(owner, 2))
+assert(UI.mousepressed(owner, original.x + 2, original.y + 2, 1) and toggles == 0 and owner.bolin_enabled)
 assert(not UI.mousereleased(owner, 2))
 assert(UI.mousereleased(owner, 1) and not UI.mousereleased(owner, 1))
-assert(UI.mousepressed(owner, bb.x + 2, bb.y + 2, 1) and not owner.bolin_enabled and owner.mode == "skills")
+assert(UI.mousepressed(owner, bb.x + 2, bb.y + 2, 1) and not owner.bolin_enabled and owner.mode == "patrol")
 assert(UI.mousereleased(owner, 1))
+owner.ground_selection = { hero = hero }
+assert(not UI.ground_active(owner, hero), "V selection without a valid point lit the icons")
+state.manual_ground = true
 UI.draw(owner)
 assert(draws[1] == "mark-on.png" and draws[2] == "skills-on.png" and draws[3] == "bolin-off.png")
-owner.mode, owner.bolin_enabled = "patrol", true
+state.manual_ground, owner.bolin_enabled = nil, true
 love.mouse.getPosition = function() return original.x + 2, original.y + 2 end
 UI.draw(owner)
 assert(draws[4] == "mark-off.png" and draws[5] == "skills-off.png" and draws[6] == "bolin-on.png" and loads == 6)
@@ -126,7 +130,7 @@ local function permute(index)
 		assert(UI.mousereleased(owner, 1))
 		owner.bolin_enabled = enabled
 		assert(UI.mousepressed(owner, a.x + a.width / 2, a.y + a.height / 2, 1))
-		assert(owner.mode ~= mode and owner.bolin_enabled == enabled)
+		assert(owner.mode == mode and owner.bolin_enabled == enabled and not state.manual_ground)
 		assert(UI.mousereleased(owner, 1))
 		owner.mode = mode
 	end
@@ -189,4 +193,17 @@ assert(UI.progress(owner, hero, "mark") == 1)
 mark.disabled = true
 local progress, learned = UI.progress(owner, hero, "mark")
 assert(progress == 0 and not learned)
-print("PASS: native mark/breath pair, real reserved cooldowns, read-only mark icon, F6 marker, no text/tooltips, 24 four-hero orders x 4 scales plus story hero")
+owner.enabled, owner.compatible = true, true
+owner.states = { [hero] = state }
+state.manual_ground, state.pending_ground = true, { x = 10, y = 20 }
+assert(UI.ground_active(owner, hero), "accepted ground destination did not light the icons")
+state.pending_ground, state.mark_kite = nil, { target = {} }
+assert(UI.ground_active(owner, hero), "ground dodge lost its indicator")
+state.manual_ground, state.mark_kite, state.escape = nil, nil, { mode = "ground" }
+assert(UI.ground_active(owner, hero), "ground breath escape lost its indicator")
+state.escape.mode = "flight"
+assert(not UI.ground_active(owner, hero), "flight breath escape retained ground indication")
+state.escape, state.manual_ground = nil, true
+hero.health = { dead = true }
+assert(not UI.ground_active(owner, hero), "dead hero retained active ground indication")
+print("PASS: per-hero V status, real cooldowns, read-only mark/breath icons, F6 marker, no text/tooltips, 24 four-hero orders x 4 scales plus story hero")

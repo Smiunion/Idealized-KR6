@@ -138,18 +138,21 @@ M:request(hero, M.states[hero], { x = 100, y = 0 })
 state = M.states[hero]
 local route, target = state.route, hero.nav_rally.pos
 love.mousepressed(bounds.x + 2, bounds.y + 2, 1)
-assert(M.enabled and M.mode == "skills" and clicks == 0)
+assert(M.enabled and M.mode == "patrol" and clicks == 0)
 love.mousereleased(400, 300, 1)
 assert(releases == 0, "button release leaked onto the game map")
 assert(state.route == route and hero.nav_rally.pos == target and M.bolin_enabled == previous_bolin)
 M:keypressed("f7", true)
-assert(M.enabled and M.mode == "skills", "held mode key toggled repeatedly")
+assert(M.enabled and M.mode == "patrol", "retired F7 changed flight mode")
+state.manual_ground = true
 labels, buttons = {}, 0
 love.draw()
 assert(buttons == 0 and #labels == 0 and icons[#icons] == M.ui_images.skills.on)
 M:keypressed("f7", false)
 assert(M.enabled and M.mode == "patrol" and state.route == route and hero.nav_rally.pos == target,
-	"disabling skills stopped flight or replaced its target")
+	"retired F7 changed flight or its target")
+assert(state.manual_ground, "retired F7 cleared V state")
+state.manual_ground = nil
 for _, key in ipairs({ "f6", "f8", "f9", "space" }) do M:keypressed(key, false) end
 assert(M.enabled and M.bolin_enabled == previous_bolin and M.mode == "patrol", "retired keys still control automation")
 love.mousepressed(300, 200, 1)
@@ -160,7 +163,7 @@ assert(not M.enabled and M.mode == "patrol", "skill key bypassed disabled automa
 labels = {}
 love.draw()
 assert(#labels == 0 and icons[#icons] == M.ui_images.skills.off)
-print("PASS: one F7 skill button, repeat protection, unchanged flight/Bolin, retired keys, map click passthrough and disabled-state guard")
+print("PASS: read-only Illiana UI, V status brightness, ignored F7, unchanged flight/Bolin, map click passthrough and disabled-state guard")
 
 local bolin_hero = { template_name = "hero_bolin" }
 local bolin_portrait = { hero_entity = bolin_hero, size = { x = 100, y = 100 },

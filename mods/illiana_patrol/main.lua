@@ -20,11 +20,12 @@ local M = {
 	bolin_rapid_only = config.bolin_rapid_only,
 	bolin_states = setmetatable({}, { __mode = "k" }),
 	bolin_status = "Bolin: waiting for a basic shot",
-	mode = config.mode == "skills" and "skills" or "patrol",
+	-- Only a per-hero V command can select a managed ground skill window.
+	mode = "patrol",
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.18.0"
+	version = "1.19.0"
 }
 
 local function copy(pos)
@@ -442,18 +443,6 @@ function M:keypressed(key, isrepeat)
 		self:notice(self.bolin_rapid_only and "Bolin F6 ON - rapid fire only" or "Bolin F6 OFF - smoke mortar allowed")
 		return
 	end
-	if isrepeat or key ~= config.mode_key or not self.enabled then return end
-	self.mode = self.mode == "skills" and "patrol" or "skills"
-	for _, state in pairs(self.states) do
-		state.next_cycle_check, state.waiting_for_shot = 0, nil
-		state.skill_job, state.skill_plan = nil, nil
-		if self.mode ~= "skills" and not state.breath_window and not state.recovering then Cycle.release(state) end
-	end
-	-- Only change future landing decisions. The current route, queued move and
-	-- native cast finish normally; disabling skills never disables flight.
-	self.status = self.mode == "skills" and "Skills ON - guarding defense point" or
-		(config.flight_style == "hover" and "Skills OFF - hovering" or "Skills OFF - continuous curve flight")
-	print("[Illiana Patrol] " .. self.status)
 end
 
 function M:draw_status()

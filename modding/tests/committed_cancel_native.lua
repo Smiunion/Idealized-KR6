@@ -11,7 +11,7 @@ function TEST_BEFORE_SKILL_TICK(M, hero, dragon, store)
 	end
 	if started and not cancelled and store.tick_ts - started >= 4 and state.phase == "ground" then
 		cancelled = true
-		if TEST_CANCEL_F7 then M:keypressed("f7", false)
+		if TEST_CANCEL_MODE then M.mode = M.mode == "skills" and "patrol" or "skills"
 		else
 			local pos = { x = 300, y = 30 }
 			hero.nav_rally.pos, hero.nav_rally.center, hero.nav_rally.new = pos, pos, true
@@ -27,10 +27,10 @@ function TEST_AFTER_SKILL_TICK(M, hero, dragon, store)
 			assert(not state.cast_committed)
 			resumed = true
 			for _, enemy in ipairs(enemies) do enemy.health.dead = false end
-			if TEST_CANCEL_F7 then M:keypressed("f7", false) end
+			if TEST_CANCEL_MODE then M.mode = M.mode == "skills" and "patrol" or "skills" end
 		end
 	end
 end
 dofile("modding/tests/skill_cycle.lua")
 assert(started and cancelled and resumed)
-print("PASS: explicit " .. (TEST_CANCEL_F7 and "F7" or "relocation") .. " cancels a pending native cast and restores flight")
+print("PASS: explicit " .. (TEST_CANCEL_MODE and "fixture mode" or "relocation") .. " cancels a pending native cast and restores flight")

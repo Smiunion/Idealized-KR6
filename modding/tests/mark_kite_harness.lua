@@ -51,30 +51,30 @@ return function(M, hero, dragon, store, tick, enemies, events, feeds, step, move
 	assert(#events <= before + 1, "kept casting without native target minimum")
 	print("PASS: loss of native eligibility ends burst, restores follow and transfer, and picks up before new planning")
 
-	-- F7 alone must end a dodge, without relying on a manual rally to clean up.
+	-- fixture mode alone must end a dodge, without relying on a manual rally to clean up.
 	enemies[3].health.dead = false
 	for i, enemy in ipairs(enemies) do enemy.pos = { x = 190 + i * 10, y = 30 } end
 	before = #events
 	until_true(function() return state.phase == "ground" and #events > before + 1 end, 20, "second mark window did not start")
 	approach()
 	until_true(function() return state.mark_kite ~= nil end, 3, "second dodge did not start")
-	M:keypressed("f7", false)
-	until_true(function() return hero.pos == dragon.pos and not state.mark_kite end, 8, "F7 OFF did not end kiting")
+	M.mode = M.mode == "skills" and "patrol" or "skills"
+	until_true(function() return hero.pos == dragon.pos and not state.mark_kite end, 8, "fixture mode OFF did not end kiting")
 	assert(hero.transfer.min_distance == 0 and dragon.follow_distance == 25)
-	print("PASS: F7 OFF alone closes a kiting window and restores native pickup")
+	print("PASS: fixture mode OFF alone closes a kiting window and restores native pickup")
 
-	-- A real flight destination also owns the handoff while F7 remains on.
+	-- A real flight destination also owns the handoff while fixture mode remains on.
 	for i, enemy in ipairs(enemies) do enemy.pos = { x = 190 + i * 10, y = 30 } end
 	before = #events
-	M:keypressed("f7", false)
+	M.mode = M.mode == "skills" and "patrol" or "skills"
 	until_true(function() return state.phase == "ground" and #events > before + 1 end, 20, "third mark window did not start")
 	approach()
 	until_true(function() return state.mark_kite ~= nil end, 3, "third dodge did not start")
 	move("flight", 440)
 	until_true(function() return hero.pos == dragon.pos and not state.mark_kite end, 8, "manual flight lost ownership to kiting")
 	assert(hero.transfer.min_distance == 0 and dragon.follow_distance == 25 and not state.pending_anchor)
-	assert(state.anchor.x == 440 and M.mode == "skills", "manual destination or F7 state was overwritten")
-	print("PASS: manual flight owns its new anchor while F7 remains on; no kiting parameters leak")
+	assert(state.anchor.x == 440 and M.mode == "skills", "manual destination or fixture mode state was overwritten")
+	print("PASS: manual flight owns its new anchor while fixture mode remains on; no kiting parameters leak")
 	for i, enemy in ipairs(enemies) do enemy.pos = { x = 190 + i * 10, y = 30 } end
 	move("flight", 320)
 	before = #events
