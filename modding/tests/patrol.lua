@@ -101,6 +101,9 @@ print("PASS: hooks install once and delegate other entities unchanged")
 
 local clicks, releases, labels, buttons, icons = 0, 0, {}, 0, {}
 local UI = require("mods.illiana_patrol.ui")
+local Artwork = require("mods.illiana_patrol.artwork")
+function Artwork.load() return { on = {}, off = {} } end
+function Artwork.draw(g, button) g.draw(button) end
 local portrait = { hero_entity = hero, size = { x = 100, y = 100 },
 	view_to_screen = function(self, x, y) return 80 + x, 600 + y end }
 package.loaded.game_gui = { window = { ci = function() return { children = { portrait } } end } }
@@ -109,16 +112,13 @@ love = {
 	mousepressed = function() clicks = clicks + 1 end,
 	mousereleased = function() releases = releases + 1 end,
 	mouse = { getPosition = function() return 0, 0 end },
-	filesystem = { getSourceBaseDirectory = function() return "." end,
-		newFileData = function(bytes) return bytes end },
-	image = { newImageData = function(data) return data end },
 	graphics = {
 		push = function() end, pop = function() end, origin = function() end,
+		setLineWidth = function() end, polygon = function() end, circle = function() end, line = function() end,
 		setFont = function() end, setColor = function() end, rectangle = function() buttons = buttons + 1 end,
 		print = function(text) labels[#labels + 1] = text end,
 		getWidth = function() return 1280 end, getHeight = function() return 720 end,
 		draw = function(image) icons[#icons + 1] = image end,
-		newImage = function() return { getWidth = function() return 157 end, getHeight = function() return 141 end } end,
 		newFont = function() return { getWidth = function(self, text) return #text * 7 end } end
 	}
 }
