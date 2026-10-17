@@ -16,6 +16,7 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 	U._illiana_repeat_hook = nil
 	Repeat.install(M)
 	local templates = {
+		bullet_illiana_skill_b = { bullet = { flight_time = 20 / 30 } },
 		bullet_illiana_skill_a = { bullet = { damage_min = 75, damage_max = 105, damage_type = DAMAGE_TRUE,
 			fixed_speed = 360 }, max_bounces = 2, bounce_range = 75 },
 		bullet_illiana_basic = { bullet = { damage_min = 16, damage_max = 31, damage_type = DAMAGE_PHYSICAL,

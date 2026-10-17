@@ -13,6 +13,7 @@ local Rider = require("mods.illiana_patrol.rider")
 local UI = require("mods.illiana_patrol.ui")
 local Repeat = require("mods.illiana_patrol.mark_repeat")
 local Kite = require("mods.illiana_patrol.kite")
+local Drop = require("mods.illiana_patrol.drop")
 local M = {
 	compatible = true,
 	enabled = config.enabled,
@@ -20,12 +21,12 @@ local M = {
 	bolin_rapid_only = config.bolin_rapid_only,
 	bolin_states = setmetatable({}, { __mode = "k" }),
 	bolin_status = "Bolin: waiting for a basic shot",
-	-- Mark landings are always automatic; V owns ground breath and stun.
+	-- Automatic drop uses the dragon's current targets; V leaves ground AI native.
 	mode = "mark",
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.20.0"
+	version = "1.21.0"
 }
 
 local function copy(pos)
@@ -38,12 +39,15 @@ end
 
 function M:stop(hero, state)
 	Kite.clear(hero, state)
+	Drop.clear(hero, state)
 	state.next_kite_check = nil
 	state.kite_hp, state.kite_last_hit, state.kite_hit_until = nil, nil, nil
 	Cycle.release(state)
 	state.melee_retreat, state.next_melee_check = nil, nil
 	state.mark_shot, state.mark_seen_ts = nil, nil
 	state.escape = nil
+	state.after_mark_command = nil
+	state.death_ground = nil
 	state.rotation, state.mark_open, state.next_ground_check = nil, nil, nil
 	state.manual_ground, state.pending_ground, state.ground_arrived, state.ground_adjusted = nil, nil, nil, nil
 	if state.original_min_distance ~= nil then
@@ -84,6 +88,7 @@ end
 
 function M:begin(hero, state, anchor, route)
 	Kite.clear(hero, state)
+	Drop.clear(hero, state)
 	state.next_kite_check = nil
 	state.melee_retreat, state.next_melee_check = nil, nil
 	state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
@@ -170,9 +175,22 @@ end
 
 function M:request(hero, state, anchor)
 	Kite.clear(hero, state)
+	Drop.clear(hero, state)
 	state.kite_hit_until = nil
+	state.after_mark_command = nil
+	if self.mode == "mark" and Repeat.busy(hero) then
+		state.manual_ground, state.pending_ground, state.pending_anchor, state.pending_route = nil, nil, nil, nil
+		state.request_job, state.flight_job, state.skill_job, state.skill_plan = nil, nil, nil, nil
+		state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
+		state.after_mark_command, state.breath_window = copy(anchor), true
+		Cycle.reserve(hero, state)
+		self:restore_target(hero, state)
+		self.status = "Flight command queued - finishing mark cancellation"
+		return true
+	end
 	if Escape.active(hero) then return Escape.request(self, hero, state, anchor, "flight") end
 	anchor = copy(anchor)
+	if self.mode == "mark" and hero.pos ~= hero.dragon.pos then state.breath_window = true end
 	state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
 	Cycle.reserve(hero, state)
 	state.manual_ground, state.pending_ground, state.ground_arrived, state.ground_adjusted = nil, nil, nil, nil
@@ -274,14 +292,20 @@ function M:before_tick(store)
 			if hero.health.dead then
 				if not state.was_dead then
 					if self.ground_selection and self.ground_selection.hero == hero then Input.clear(self) end
+					local ground = self.mode == "mark" and state.manual_ground
 					self:stop(hero, state)
+					state.death_ground = ground
 					state.was_dead = true
 					if mounted(hero) then
 						hero.dragon.cancel_transfer = true
 					end
 				end
 			elseif state.was_dead and state.anchor and hero.ui.can_click and not state.request_job then
-				self:request(hero, state, state.anchor)
+				if state.death_ground then
+					state.was_dead, state.death_ground = false, nil
+					state.manual_ground, state.phase = true, "manual_ground"
+					state.anchor, state.target = copy(hero.nav_rally.center or hero.pos), hero.nav_rally.pos
+				else self:request(hero, state, state.anchor) end
 			elseif hero.nav_rally.new and hero.nav_rally.pos ~= state.target and hero.nav_rally.pos ~= state.command_pos then
 				local command = state.input_command
 				state.input_command = nil
@@ -298,6 +322,10 @@ function M:before_tick(store)
 					state.defense_anchor = copy(anchor)
 					self:request(hero, state, anchor)
 				end
+			elseif state.after_mark_command and not Repeat.busy(hero) then
+				local anchor = state.after_mark_command
+				state.after_mark_command = nil
+				self:request(hero, state, anchor)
 			elseif state.pending_anchor and not state.request_job and not Cycle.busy(hero) then
 				local pending = state.pending_anchor
 				state.pending_anchor = nil
@@ -310,7 +338,7 @@ function M:before_tick(store)
 				self:request(hero, state, anchor)
 			end
 			if state.request_job and not hero.health.dead then self:advance_request(hero, state) end
-			if not hero.health.dead and hero.dragon and not state.manual_ground and not state.escape and not state.mark_kite then
+			if self.mode ~= "mark" and not hero.health.dead and hero.dragon and not state.manual_ground and not state.escape and not state.mark_kite then
 				Rest.check(self, hero, state)
 			end
 			if state.escape and not hero.health.dead then
@@ -325,14 +353,15 @@ function M:before_tick(store)
 				Rest.update(self, hero, state)
 			elseif state.route and hero.dragon then
 				hero.dragon._illiana_patrol = hero.dragon._illiana_patrol or { hero = hero, state = state }
-				if not state.pending_anchor and not state.request_job and not state.rest_job then
-					Cycle.update(self, hero, state, store)
+				if not state.after_mark_command and not state.pending_anchor and not state.request_job and not state.rest_job then
+					if self.mode == "mark" then Drop.update(self, hero, state, store)
+					else Cycle.update(self, hero, state, store) end
 					Flight.update(self, hero, state, store)
 				else
 					self.status = state.rest_job and "Finding a safe healing area near map exits" or
 						(state.request_job and "Planning new patrol center" or "New patrol point queued - finishing current skill")
 				end
-			elseif hero.dragon and not hero.health.dead and not hero.nav_rally.new then
+			elseif self.mode ~= "mark" and hero.dragon and not hero.health.dead and not hero.nav_rally.new then
 				if Kite.update(self, hero, state, store, Cycle, true) == "done" then
 					Cycle.release(state)
 					state.breath_window, state.mark_open = nil, nil
@@ -378,6 +407,7 @@ function M:install_hooks()
 	Bolin.install(self)
 	Kite.install(self)
 	Repeat.install(self)
+	Drop.install(self)
 	local systems, utils = package.loaded.systems, package.loaded.utils
 	if not systems or not utils or not systems.main_script then return end
 	self.paths = require("path_db")
@@ -409,7 +439,7 @@ function M:install_hooks()
 	if not utils._illiana_patrol_hook then
 		local original = utils.force_motion_step
 		utils.force_motion_step = function(entity, dt, dest)
-			if not Kite.dragon_step(entity, dest) and not M:flight_step(entity, dt, dest) then
+			if not Drop.dragon_step(entity, dest) and not Kite.dragon_step(entity, dest) and not M:flight_step(entity, dt, dest) then
 				return original(entity, dt, dest)
 			end
 		end

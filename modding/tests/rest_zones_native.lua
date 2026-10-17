@@ -1,5 +1,6 @@
 TEST_SIMULATION_FPS = 60
 function TEST_BEFORE_DISABLE(M, hero, dragon, store, tick)
+	M.mode = "patrol"
 	local state = M.states[hero]
 	local Defense = require("mods.illiana_patrol.defense")
 	package.loaded.grid_db.cell_type = function() return TERRAIN_LAND end

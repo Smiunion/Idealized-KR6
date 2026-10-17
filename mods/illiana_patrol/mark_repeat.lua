@@ -3,6 +3,13 @@ local Repeat = {}
 local pulses = {}
 local running = false
 
+function Repeat.busy(hero)
+	local dragon = hero.dragon
+	local attack = dragon and dragon.ranged and dragon.ranged.attacks[2]
+	local sprite = dragon and dragon.render and dragon.render.sprites[1]
+	return attack and attack.animation and sprite and sprite.name == attack.animation or false
+end
+
 local function eligible(owner, hero, state, store)
 	return config.mark_repeat_enabled and owner.enabled and owner.compatible and owner.store == store and
 		not store.paused and not store.game_outcome and not owner.cinematic and not hero.health.dead and
@@ -39,8 +46,8 @@ local function pulse(owner, hero, state, store)
 	local attack = dragon and dragon.ranged.attacks[2]
 	local sprite = dragon and dragon.render.sprites[1]
 	local utils = package.loaded.utils
-	if not eligible(owner, hero, state, store) or dragon.chase or dragon.ride_to or dragon.cast_ult or
-		dragon.ult_path or dragon.treat or hero.cast_ult or hero.dragon_skill_c_in_progress or
+	if not eligible(owner, hero, state, store) or dragon.chase or dragon.ride_to or
+		dragon.ult_path or dragon.treat or hero.dragon_skill_c_in_progress or
 		sprite.name ~= attack.animation or sprite.ts ~= shot.cast_ts or attack.ts ~= shot.cooldown_ts or
 		not utils or not utils.animation_finished or utils.animation_finished(dragon, 1) then
 		state.mark_shot = nil

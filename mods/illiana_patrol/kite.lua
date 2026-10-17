@@ -140,8 +140,9 @@ function Kite.update(owner, hero, state, store, cycle, ground_hold)
 		kite.next_move = now + config.mark_kite_step
 		local snapshot = F.snapshot(owner, store)
 		local safe = not contact and Melee.assess(hero, hero.pos, snapshot, 0.35, 0, hero.nav_rally.center)
+		if state.auto_mark then kite.continuous = true end
 		local arrived = not kite.target or F.distance(hero.pos, kite.target) < 5
-		if safe and arrived and not hit then
+		if safe and arrived and not hit and not kite.continuous then
 			if kite.ground_hold then
 				Kite.clear(hero, state)
 				state.mark_open = nil

@@ -45,11 +45,19 @@ for _, flag in ipairs({ "pending_ground", "pending_anchor", "request_job", "rest
 	assert(s1.mark_shot and not d1.chase, flag .. " discarded a confirmed shot instead of canceling its tail")
 	s1[flag] = nil
 end
-for _, flag in ipairs({ "cast_ult", "ult_path", "treat", "ride_to" }) do
+for _, flag in ipairs({ "ult_path", "treat", "ride_to" }) do
 	reset(); d1[flag] = {}
 	Repeat.before_tick(owner, store); Repeat.record(owner, b1, store); Repeat.after_tick(store)
 	assert(not d1.chase and not s1.mark_shot, flag .. " was interrupted")
 	d1[flag] = nil
+end
+for _, entity in ipairs({ h1, d1 }) do
+	reset(); entity.cast_ult = true
+	Repeat.before_tick(owner, store); Repeat.record(owner, b1, store)
+	assert(d1.chase and s1.mark_shot, "pending native breath suppressed a confirmed mark cancellation")
+	Repeat.after_tick(store)
+	assert(not d1.chase and entity.cast_ult, "mark cancellation erased a native breath request")
+	entity.cast_ult = nil
 end
 for _, flag in ipairs({ "cinematic", "disabled", "dead", "version" }) do
 	reset()

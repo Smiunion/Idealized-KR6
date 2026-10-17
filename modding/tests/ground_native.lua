@@ -1,5 +1,7 @@
 TEST_SIMULATION_FPS = 60
 function TEST_BEFORE_DISABLE(M, hero, dragon, store, tick)
+	-- Exercise the retained scheduled-ground helper separately from V's native mode.
+	M.mode = "patrol"
 	local state = M.states[hero]
 	local Planner = require("mods.illiana_patrol.planner")
 	local native = assert(loadfile("modding/originals/all/script_utils.lua"))()
