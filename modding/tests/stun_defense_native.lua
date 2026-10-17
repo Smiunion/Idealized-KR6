@@ -2,6 +2,8 @@ TEST_SIMULATION_FPS = 60
 TEST_EXPECT_STUN = true
 local windows, previous = 0, nil
 function TEST_BEFORE_SKILL_TICK(M, hero, dragon, store)
+	-- Keep marking on cooldown so this scenario measures defensive grenades.
+	dragon.ranged.attacks[2].ts = store.tick_ts
 	local state = M.states[hero]
 	if state then state.defense_anchor = { x = 160, y = 30 } end
 end

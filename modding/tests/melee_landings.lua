@@ -28,7 +28,9 @@ assert(plan.kind == "mark" and plan.pos.x == edge.x and plan.pos.y == edge.y,
 	"unsafe high-ranked candidates displaced the sole safe edge")
 assert(Melee.assess(hero, plan.pos, F.snapshot(owner, store), 2))
 store.entities[1].pos = { x = edge.x, y = edge.y }
-assert(not Planner.validate(owner, hero, state, store, plan), "fresh prelanding check kept a newly occupied edge")
+assert(Planner.validate(owner, hero, state, store, plan), "melee contact vetoed a legal mark instead of allowing kiting")
 state.route.landings = { unsafe }
-assert(not Planner.select(owner, hero, state, store), "cooldown alone landed on an occupied point")
-print("PASS: safe edge survives shortlist limit; new enemy invalidates landing; no safe candidate stays airborne")
+assert(Planner.select(owner, hero, state, store), "native-eligible mark had no fallback near melee")
+store.entities[3].health.dead = true
+assert(not Planner.select(owner, hero, state, store), "mark ignored native minimum targets")
+print("PASS: safe edges rank first; legal mark can land for kiting; native target minimum still applies")

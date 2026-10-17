@@ -1,5 +1,5 @@
 local Artwork = {}
-local icons = { skills = "hero_illiana_skill_icon_06", bolin = "hero_bolin_skill_icon_04" }
+local icons = { skills = "hero_illiana_skill_icon_06", mark = "hero_illiana_skill_icon_01", bolin = "hero_bolin_skill_icon_04" }
 
 function Artwork.load(name)
 	local icon = assert(icons[name], "unknown portrait control")
@@ -36,11 +36,39 @@ function Artwork.load(name)
 	}
 end
 
-function Artwork.draw(g, button, bounds)
+local function layer(g, button, item, bounds)
 	local sx, sy = bounds.width / button.width, bounds.image_height / button.height
-	for _, layer in ipairs(button.layers) do
-		g.draw(layer.image, bounds.x + layer.x * sx, bounds.y + layer.y * sy, 0, sx, sy)
+	g.draw(item.image, bounds.x + item.x * sx, bounds.y + item.y * sy, 0, sx, sy)
+end
+
+function Artwork.draw(g, button, bounds)
+	for _, item in ipairs(button.layers) do layer(g, button, item, bounds) end
+end
+
+-- Clip only the original bright frame, clockwise from twelve o'clock.
+-- Icon brightness indicates automation; frame progress independently shows CD.
+function Artwork.cooldown(g, pair, bounds, active, progress)
+	local icon = pair[active and "on" or "off"]
+	layer(g, icon, icon.layers[1], bounds)
+	layer(g, pair.off, pair.off.layers[2], bounds)
+	if progress <= 0 then return end
+	if progress < 1 then
+		g.stencil(function()
+			local cx, cy = bounds.x + bounds.width / 2, bounds.y + bounds.image_height / 2
+			local radius = math.sqrt(bounds.width ^ 2 + bounds.image_height ^ 2)
+			local steps = math.max(1, math.ceil(progress * 64))
+			local px, py
+			for i = 0, steps do
+				local angle = -math.pi / 2 + math.pi * 2 * progress * i / steps
+				local x, y = cx + radius * math.cos(angle), cy + radius * math.sin(angle)
+				if px then g.polygon("fill", cx, cy, px, py, x, y) end
+				px, py = x, y
+			end
+		end, "replace", 1)
+		g.setStencilTest("greater", 0)
 	end
+	layer(g, pair.on, pair.on.layers[2], bounds)
+	if progress < 1 then g.setStencilTest() end
 end
 
 return Artwork

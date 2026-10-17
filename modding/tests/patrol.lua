@@ -104,6 +104,8 @@ local UI = require("mods.illiana_patrol.ui")
 local Artwork = require("mods.illiana_patrol.artwork")
 function Artwork.load() return { on = {}, off = {} } end
 function Artwork.draw(g, button) g.draw(button) end
+function Artwork.cooldown(g, pair, bounds, active) g.draw(pair[active and "on" or "off"]) end
+hero.timed_attacks = { list = { {}, {}, { ts = -35, cooldown = 35 } } }
 local portrait = { hero_entity = hero, size = { x = 100, y = 100 },
 	view_to_screen = function(self, x, y) return 80 + x, 600 + y end }
 package.loaded.game_gui = { window = { ci = function() return { children = { portrait } } end } }

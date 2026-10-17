@@ -14,16 +14,14 @@ end
 
 local function select_next(owner, hero, state, store, session)
 	local snapshot = F.snapshot(owner, store)
+	local list = hero.timed_attacks.list
+	if (not session.done.mark or config.mark_repeat_enabled) and Mark.ready(owner, hero, state, store) then return "mark" end
+	-- Automatic mark windows end with pickup. Breath is selected again from
+	-- the air, rather than feeding from wherever the human finished kiting.
+	if session.done.mark and not session.manual then return end
 	if not session.manual and not Melee.assess(hero, hero.pos, snapshot, config.landing_melee_window, 0,
 		hero.nav_rally and hero.nav_rally.center) then return end
-	local list = hero.timed_attacks.list
-	local mark, breath
-	if (not session.done.mark or config.mark_repeat_enabled) and
-		Tactics.remaining(hero.dragon.ranged.attacks[2], state, store.tick_ts) == 0 then
-		mark = Mark.predict(owner, hero, snapshot, hero.pos, 0)
-		if mark and not Mark.evaluate(owner, hero, state, snapshot, store, mark, session.manual, session.done.mark).worthwhile then mark = nil end
-		if mark and not session.done.mark then return "mark" end
-	end
+	local breath
 	if (not session.done.breath or config.mark_repeat_enabled and session.done.mark) and
 		Tactics.remaining(list[3], state, store.tick_ts) == 0 then
 		breath = Planner.breath(owner, hero, snapshot, hero.pos, 0)
@@ -33,12 +31,6 @@ local function select_next(owner, hero, state, store, session)
 		if breath and not session.manual and not Economy.evaluate(owner, hero, state, snapshot, store, hero.pos, breath).worthwhile then
 			breath = nil
 		end
-	end
-	if mark then
-		-- Reassess at actual shot boundaries, without another map search. Breath
-		-- wins only when its effective damage per occupied second beats repeat.
-		local duration = breath and breath.finish + F.distance(breath.end_pos, hero.pos) / config.dragon_breath_speed
-		if not breath or mark.damage / Mark.interval(hero, store) >= breath.damage / math.max(0.01, duration) then return "mark" end
 	end
 	if breath then return "breath" end
 	-- Automatic rotations fit the grenade into breath. Do not add a new ground
@@ -89,6 +81,14 @@ function Rotation.update(owner, hero, state, store, manual, cycle)
 	local finished = completed(state, kind) > session.before
 	session.cast_done = session.cast_done or finished
 	local busy = cycle.busy(hero)
+	-- Targets can disappear after the airborne validation but before the first
+	-- shot. A mark window must not inherit the breath's indefinite native retry.
+	if kind == "mark" and not manual and not busy and store.tick_ts - session.opened_at >= config.skill_check_interval and
+		not Mark.ready(owner, hero, state, store) then
+		state.mark_open, state.stun_open, state.breath_open = nil, nil, nil
+		cycle.reserve(hero, state)
+		return true
+	end
 	-- A blocked native cast may retry without ever starting. Do not turn that
 	-- retry into an indefinite ground hold; move on to another ready action.
 	local expired = session.cast_done and not busy and store.tick_ts - session.opened_at > 2

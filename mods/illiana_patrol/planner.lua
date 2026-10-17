@@ -11,6 +11,7 @@ local bit = require("bit")
 local Planner = {}
 local priority = { mark = 3, breath = 2, stun = 1 }
 local function preferred(plan, score, best, best_score)
+	if best and plan.kind == "mark" and best.kind == "mark" and plan.safe ~= best.safe then return plan.safe end
 	return not best or priority[plan.kind] > priority[best.kind] or
 		priority[plan.kind] == priority[best.kind] and score > best_score
 end
@@ -232,13 +233,15 @@ local function curve_candidates(owner, hero, state, store, snapshot)
 		checkpoint(snapshot)
 		local pos = sample.pos
 		local arrival = F.distance(hero.pos, pos) / math.max(1, speed) + config.landing_setup_time
-		local score, possible = -arrival * config.landing_time_cost, false
+		local score, possible, mark_possible = -arrival * config.landing_time_cost, false, false
 		local mark_attack = hero.dragon.ranged and hero.dragon.ranged.attacks[2]
 		if Tactics.remaining(mark_attack, state, store.tick_ts) == 0 then
 			local offset = hero.dragon.offset or { x = 10, y = 0 }
 			local origin = { x = pos.x + offset.x, y = pos.y + offset.y }
 			local targets = collect(snapshot, origin, arrival, mark_attack.max_range or 165, mark_attack.vis_flags, mark_attack.vis_bans)
-			if #targets >= (mark_attack.min_targets or 3) then possible, score = true, score + config.mark_priority_bonus end
+			if #targets >= (mark_attack.min_targets or 3) then
+				possible, mark_possible, score = true, true, score + config.mark_priority_bonus
+			end
 		end
 		for _, index in ipairs({ 3, 2 }) do
 			local attack = list[index]
@@ -254,10 +257,14 @@ local function curve_candidates(owner, hero, state, store, snapshot)
 		end
 		if possible then
 			local safe, clearance = Melee.assess(hero, pos, snapshot, arrival + config.landing_melee_window, arrival)
-			if safe then ranked[#ranked + 1] = { pos = pos, score = score + Melee.bonus(clearance) } end
+			if safe or mark_possible then
+				ranked[#ranked + 1] = { pos = pos, mark = mark_possible, safe = safe, score = score + Melee.bonus(clearance) }
+			end
 		end
 	end
 	table.sort(ranked, function(a, b)
+		if a.mark ~= b.mark then return a.mark end
+		if a.safe ~= b.safe then return a.safe end
 		if a.score ~= b.score then return a.score > b.score end
 		if a.pos.pi ~= b.pos.pi then return a.pos.pi < b.pos.pi end
 		if a.pos.x ~= b.pos.x then return a.pos.x < b.pos.x end
@@ -293,11 +300,11 @@ local function evaluate_point(owner, hero, state, store, snapshot, pos, only_kin
 		local rejected = state.rejected_landing
 		if rejected and rejected.kind == kind and store.tick_ts < rejected.until_ts and F.distance(pos, rejected.pos) < 24 then return end
 		local safe, clearance = Melee.assess(hero, pos, snapshot, math.max(at + config.landing_melee_window, duration), at)
-		if not safe then return end
+		if not safe and kind ~= "mark" then return end
 		score = score + Melee.bonus(clearance) - F.distance(pos, state.anchor) * 0.002
-		if preferred({ kind = kind }, score, best, best_score) then
+		if preferred({ kind = kind, safe = safe }, score, best, best_score) then
 			local name = kind == "breath" and "ultimate" or kind == "mark" and "skill_a" or "skill_b"
-			best, best_score = { pos = { x = pos.x, y = pos.y }, kind = kind,
+			best, best_score = { pos = { x = pos.x, y = pos.y }, kind = kind, safe = safe,
 				goals = { [name] = state.completed and state.completed[name] or 0 },
 				due_at = store.tick_ts + at, economy = economy, duration = duration,
 				breath = kind == "breath" and value or nil, stun = kind == "stun" and value or nil }, score
@@ -307,8 +314,8 @@ local function evaluate_point(owner, hero, state, store, snapshot, pos, only_kin
 		Tactics.remaining(hero.dragon.ranged and hero.dragon.ranged.attacks[2], state, store.tick_ts) == 0 then
 		local mark = Mark.predict(owner, hero, snapshot, pos, arrival)
 		if mark then
-			local economy = Mark.evaluate(owner, hero, state, snapshot, store, mark)
-			if economy.worthwhile then accept("mark", mark, arrival, economy, economy.duration, economy.net / economy.duration) end
+			local duration = arrival + Mark.interval(hero, store) + 10 / 30 + config.skill_ground_min
+			accept("mark", mark, arrival, nil, duration, mark.damage / math.max(0.01, duration))
 		end
 	end
 	local remaining = Tactics.remaining(list[3], state, store.tick_ts)
@@ -343,7 +350,7 @@ function Planner.select(owner, hero, state, store, yield_work)
 		F.remaining(hero.dragon.ranged and hero.dragon.ranged.attacks[2], store.tick_ts)) > config.skill_preposition_window then return nil end
 	local snapshot = F.snapshot(owner, store)
 	snapshot.checkpoint = yield_work
-	if #snapshot.enemies < 3 then return nil end
+	if #snapshot.enemies == 0 then return nil end
 	local best, best_score
 	local function consider(pos)
 		checkpoint(snapshot)

@@ -1,7 +1,22 @@
 local F = require("mods.illiana_patrol.forecast")
 local Economy = require("mods.illiana_patrol.economy")
-local config = require("mods.illiana_patrol.config")
 local Mark = {}
+
+-- Use the dragon's actual position and the original picker while grounded.
+-- Damage estimates rank landing points, never veto an otherwise legal shot.
+function Mark.ready(owner, hero, state, store)
+	local dragon = hero.dragon
+	local attack = dragon and dragon.ranged and dragon.ranged.attacks[2]
+	if not attack or attack.disabled or type(attack.ts) ~= "number" then return false end
+	local cooldown = state.reservations and state.reservations[attack] or attack.cooldown
+	if type(cooldown) ~= "number" or store.tick_ts - attack.ts <= cooldown then return false end
+	local utils = package.loaded.utils
+	if not utils or not utils.find_foremost_enemy then return false end
+	local target, targets = utils.find_foremost_enemy(store.entities, dragon.pos, 0, attack.max_range,
+		attack.node_prediction, attack.vis_flags, attack.vis_bans)
+	return target ~= nil and not target.health.dead and
+		(not attack.min_targets or targets and #targets >= attack.min_targets) or false
+end
 
 function Mark.predict(owner, hero, snapshot, pos, at)
 	local attack = hero.dragon.ranged and hero.dragon.ranged.attacks[2]
@@ -51,17 +66,6 @@ end
 
 function Mark.interval(hero, store)
 	return (hero.dragon.ranged.attacks[2].shoot_time or 17 / 30) + 4 * (store.tick_length or 1 / 30)
-end
-
-function Mark.evaluate(owner, hero, state, snapshot, store, mark, manual, continuing)
-	local finish = config.mark_repeat_enabled and (mark.start or 0) + Mark.interval(hero, store) or mark.finish
-	local duration = continuing and config.mark_repeat_enabled and finish or finish + 10 / 30 + config.skill_ground_min
-	local flight = manual and 0 or Economy.airborne(owner, hero, state, snapshot, store, duration)
-	-- Direct true damage is a conservative floor. Armor reduction is not given
-	-- speculative tower/ally credit without their actual future target choices.
-	return { skill_damage = mark.damage, flight_damage = flight, duration = duration,
-		net = mark.damage - flight, worthwhile = mark.damage >= config.skill_min_damage and
-			flight < math.huge and mark.damage >= flight * (continuing and config.mark_repeat_enabled and 1 or config.mark_flight_ratio) }
 end
 
 return Mark

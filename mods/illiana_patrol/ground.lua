@@ -1,5 +1,6 @@
 local Cycle = require("mods.illiana_patrol.cycle")
 local Escape = require("mods.illiana_patrol.escape")
+local Kite = require("mods.illiana_patrol.kite")
 local Ground = {}
 
 local function copy(pos)
@@ -7,6 +8,7 @@ local function copy(pos)
 end
 
 function Ground.request(owner, hero, state, anchor)
+	Kite.clear(hero, state)
 	if Escape.active(hero) then return Escape.request(owner, hero, state, anchor, "ground") end
 	state.manual_ground, state.pending_ground = true, copy(anchor)
 	state.request_job, state.pending_anchor, state.pending_route = nil, nil, nil

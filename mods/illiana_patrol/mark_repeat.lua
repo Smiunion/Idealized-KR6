@@ -9,7 +9,9 @@ local function eligible(owner, hero, state, store)
 		not hero.pending_removal and hero.dragon and hero.pos ~= hero.dragon.pos and
 		not state.pending_ground and
 		not state.pending_anchor and not state.request_job and not state.rest_job and not state.recovering and
-		not state.escape and not hero.nav_rally.new and not hero.mount_ts and hero.can_transfer ~= false
+		not state.escape and (not hero.nav_rally.new or
+			state.mark_kite and hero.nav_rally.pos == state.mark_kite.target) and
+		not hero.mount_ts and hero.can_transfer ~= false
 end
 
 local function pulse(owner, hero, state, store)

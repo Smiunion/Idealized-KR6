@@ -33,4 +33,11 @@ for _, level in ipairs({ 14, 15 }) do
 	assert(Planner.validate(owner, hero, state, store, plan))
 	print(string.format("PASS: map %d native roads, mark landing (%.1f, %.1f), melee clearance %.1f, fresh validation passed",
 		level, plan.pos.x, plan.pos.y, clearance))
+	hero.pos, hero.motion = plan.pos, { max_speed = 70 }
+	hero.dragon.pos = { x = plan.pos.x + 10, y = plan.pos.y }
+	store.entities[1].pos = { x = plan.pos.x - 10, y = plan.pos.y }
+	local point = assert(require("mods.illiana_patrol.kite").point(owner, hero, F.snapshot(owner, store)),
+		"no legal local walking point on map " .. level)
+	assert(Road.landable(hero, point, paths) and Road.segment_valid(hero.pos, point, function(pos) return Road.walkable(hero, pos) end))
+	print(string.format("PASS: map %d local kite step follows connected walkable ground to (%.1f, %.1f)", level, point.x, point.y))
 end

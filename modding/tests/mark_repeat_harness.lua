@@ -51,6 +51,10 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		M.states[hero].input_command = { mode = mode, target = target }
 	end
 	M.mode = "patrol"
+	if TEST_MARK_KITE then
+		return dofile("modding/tests/mark_kite_harness.lua")(M, hero, dragon, store, tick, enemies,
+			events, feeds, step, move, templates)
+	end
 	if TEST_UNMANAGED_MARK then
 		-- Let the original ground coroutines choose their own skills. No V
 		-- command, landing plan, attack reservations or managed rotation exists.
@@ -130,15 +134,15 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 	config.mark_repeat_enabled = true
 	print("PASS: repeat opt-out restores a single normal cast")
 
-	-- A more profitable area breath must preempt the repeat loop, and an
-	-- interrupted mark remains available afterwards instead of waiting 12s.
+	-- Native-eligible true-damage balls now keep priority even when a breath
+	-- estimate is larger. Only loss of native eligibility ends this burst.
 	templates.stream.aura.damage_min, templates.stream.aura.damage_max = 1000, 1000
 	hero.timed_attacks.list[3].ts, dragon.ranged.attacks[2].ts = -100, -100
 	before = #events
+	local before_feeds = #feeds
 	step(12)
-	assert(#feeds > 0 and #events > before + 2 and events[#events].time > feeds[1],
-		"higher-yield breath did not preempt and return to mark repeat")
-	print("PASS: stronger area breath preempts repeat; mark resumes after breath")
+	assert(#feeds == before_feeds and #events > before + 2, "DPS scoring preempted a legal native mark")
+	print("PASS: native-eligible mark continues even when breath has higher estimated DPS")
 
 	move("flight", 320)
 	step(8)
@@ -155,6 +159,7 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		"F7 OFF did not end automatic repeat and return to flight")
 	print("PASS: F7 automatic repeat and F7 OFF flight handoff")
 	if TEST_MELEE_RETREAT then
+		config.mark_kiting = false
 		M.mode, dragon.ranged.attacks[2].ts = "skills", -100
 		before = #events
 		for _ = 1, math.ceil(15 / store.tick_length) do

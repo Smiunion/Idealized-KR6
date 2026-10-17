@@ -2,11 +2,13 @@ dofile("modding/tests/bolin_harness.lua")
 local data = assert(loadfile("modding/scratch/runtime/ui/map_data.lua"))()
 assert(data.data_upgrades.hero_bolin.ulti.img == "hero_bolin_skill_icon_04")
 assert(data.data_upgrades.hero_illiana.ulti.img == "hero_illiana_skill_icon_06")
+assert(data.data_upgrades.hero_illiana.skill_a.img == "hero_illiana_skill_icon_01")
 local UI = require("mods.illiana_patrol.ui")
 local Artwork = require("mods.illiana_patrol.artwork")
 local config = require("mods.illiana_patrol.config")
-local hero = { template_name = "hero_illiana" }
-local owner = { store = {}, enabled = true, compatible = true, bolin_enabled = true, bolin_rapid_only = false, mode = "patrol" }
+local hero = { template_name = "hero_illiana", dragon = { ranged = { attacks = { {}, { ts = -12, cooldown = 12 } } } },
+	timed_attacks = { list = { {}, {}, { ts = -35, cooldown = 35 } } } }
+local owner = { store = { tick_ts = 0 }, enabled = true, compatible = true, bolin_enabled = true, bolin_rapid_only = false, mode = "patrol" }
 local toggles, loads, draws, markers = 0, 0, {}, 0
 function owner:keypressed(key, repeated)
 	if key == config.bolin_mode_key then
@@ -48,16 +50,29 @@ function Artwork.load(name)
 	return { on = { name = name .. "-on.png" }, off = { name = name .. "-off.png" } }
 end
 function Artwork.draw(g, button) g.draw(button) end
+function Artwork.cooldown(g, pair, bounds, active, progress)
+	assert(progress >= 0 and progress <= 1)
+	g.draw(pair[active and "on" or "off"])
+end
 local function check(view)
 	local b = assert(UI.bounds(owner, view.hero_entity.template_name))
 	local left, top = view:view_to_screen(0, 0)
 	local right = view:view_to_screen(view.size.x, 0)
-	assert(math.abs(b.x + b.width / 2 - (left + right) / 2) < 0.001, "icon not centered above its own portrait")
+	if view.hero_entity == hero then
+		local mark = assert(UI.bounds(owner, "hero_illiana", "mark"))
+		assert(mark.x + mark.width < b.x, "mark and breath overlap")
+		assert(math.abs((mark.x + b.x + b.width) / 2 - (left + right) / 2) < 0.001, "skill pair not centered")
+		assert(mark.x >= left and mark.y + mark.height < top, "mark left its portrait slot")
+	else assert(math.abs(b.x + b.width / 2 - (left + right) / 2) < 0.001, "icon not centered above its own portrait") end
 	assert(b.y + b.height < top and b.x >= left and b.x + b.width <= right, "icon overlaps another slot or the portrait")
 	return b
 end
 group.children = { illiana, bolin }
 local original, bb = check(illiana), check(bolin)
+local mark_bounds = UI.bounds(owner, "hero_illiana", "mark")
+assert(UI.mousepressed(owner, mark_bounds.x + 2, mark_bounds.y + 2, 1) and toggles == 0,
+	"read-only mark display toggled automatic landing")
+assert(UI.mousereleased(owner, 1))
 assert(not UI.mousepressed(owner, 40, height - 80, 1), "portrait click consumed")
 assert(not UI.mousepressed(owner, original.x + 2, original.y + 2, 2), "right click consumed")
 assert(UI.mousepressed(owner, original.x + 2, original.y + 2, 1) and toggles == 1 and owner.bolin_enabled)
@@ -66,11 +81,11 @@ assert(UI.mousereleased(owner, 1) and not UI.mousereleased(owner, 1))
 assert(UI.mousepressed(owner, bb.x + 2, bb.y + 2, 1) and not owner.bolin_enabled and owner.mode == "skills")
 assert(UI.mousereleased(owner, 1))
 UI.draw(owner)
-assert(draws[1] == "skills-on.png" and draws[2] == "bolin-off.png")
+assert(draws[1] == "mark-on.png" and draws[2] == "skills-on.png" and draws[3] == "bolin-off.png")
 owner.mode, owner.bolin_enabled = "patrol", true
 love.mouse.getPosition = function() return original.x + 2, original.y + 2 end
 UI.draw(owner)
-assert(draws[3] == "skills-off.png" and draws[4] == "bolin-on.png" and loads == 4)
+assert(draws[4] == "mark-off.png" and draws[5] == "skills-off.png" and draws[6] == "bolin-on.png" and loads == 6)
 assert(markers == 0)
 owner:keypressed(config.bolin_mode_key, false)
 UI.draw(owner)
@@ -158,8 +173,20 @@ end
 local previous_draws = #draws
 UI.draw(owner)
 UI.draw(owner)
-assert(loads == 5 and owner.ui_asset_error and #draws == previous_draws + 2, "one broken icon affected the other or repeatedly retried")
+assert(loads == 7 and owner.ui_asset_error and #draws == previous_draws + 4, "one broken icon affected the other or repeatedly retried")
 gui.window = nil
 assert(not UI.bounds(owner) and not UI.bounds(owner, "hero_bolin"))
 UI.draw(owner)
-print("PASS: native artwork; F6 marker and right-click skill mode; independent walk-A toggle; no text/tooltips; 24 four-hero orders x 4 scales plus story hero; hidden scenes and cache/fallback")
+local mark, breath = hero.dragon.ranged.attacks[2], hero.timed_attacks.list[3]
+owner.store.tick_ts, mark.ts, breath.ts = 18, 12, 0
+assert(UI.progress(owner, hero, "mark") == 0.5)
+assert(math.abs(UI.progress(owner, hero, "skills") - 18 / 35) < 0.00001)
+owner.states = { [hero] = { reservations = { [mark] = 12 } } }
+mark.cooldown = math.huge
+assert(UI.progress(owner, hero, "mark") == 0.5, "scheduler reservation hid the real cooldown")
+owner.store.tick_ts = 24
+assert(UI.progress(owner, hero, "mark") == 1)
+mark.disabled = true
+local progress, learned = UI.progress(owner, hero, "mark")
+assert(progress == 0 and not learned)
+print("PASS: native mark/breath pair, real reserved cooldowns, read-only mark icon, F6 marker, no text/tooltips, 24 four-hero orders x 4 scales plus story hero")

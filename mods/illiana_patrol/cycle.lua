@@ -5,6 +5,7 @@ local Tactics = require("mods.illiana_patrol.tactics")
 local Rotation = require("mods.illiana_patrol.rotation")
 local Melee = require("mods.illiana_patrol.melee")
 local F = require("mods.illiana_patrol.forecast")
+local Kite = require("mods.illiana_patrol.kite")
 local Cycle = {}
 
 local function distance(a, b)
@@ -183,6 +184,11 @@ function Cycle.update(owner, hero, state, store)
 		end
 	end
 	if owner.mode ~= "skills" then
+		if state.mark_kite then
+			Kite.clear(hero, state)
+			state.mark_open, state.stun_open = nil, nil
+			Cycle.reserve(hero, state)
+		end
 		state.waiting_for_shot = nil
 		state.skill_job, state.skill_plan = nil, nil
 		if not state.breath_window then Cycle.release(state) end
@@ -277,11 +283,23 @@ function Cycle.update(owner, hero, state, store)
 	-- the approved skill and let the native coroutine retry its legal targets.
 	-- Only a new melee-contact risk can revoke the committed ground window;
 	-- missing targets, ranged presence and native retry delays keep their cast.
+	if state.mark_kite then
+		if Kite.update(owner, hero, state, store, Cycle) == "done" then
+			resume(owner, hero, state, now, "Mark targets exhausted - taking off")
+		end
+		return
+	end
 	local grounded = hero.pos ~= hero.dragon.pos and not hero.mount_ts and
 		not hero.nav_rally.new and not animation_busy(hero, "walk_2_out")
 	if not grounded then owner.status = "Landing - committed skill pending"; return end
 	if state.phase ~= "ground" then state.phase, state.phase_ts = "ground", now end
-	if config.landing_melee_safety and not state.melee_retreat and now >= (state.next_melee_check or 0) then
+	local marking = state.rotation and state.rotation.kind == "mark" or not state.rotation and state.cast_kind == "mark"
+	if marking and config.mark_kiting then
+		local kiting = Kite.update(owner, hero, state, store, Cycle)
+		if kiting == "done" then resume(owner, hero, state, now, "Mark targets exhausted - taking off") end
+		if kiting then return end
+	end
+	if not (marking and config.mark_kiting) and config.landing_melee_safety and not state.melee_retreat and now >= (state.next_melee_check or 0) then
 		state.next_melee_check = now + config.skill_check_interval
 		local horizon = config.landing_melee_window
 		if not state.rotation and state.cast_kind == "breath" and state.economy then

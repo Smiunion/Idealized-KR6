@@ -12,6 +12,7 @@ local Route = require("mods.illiana_patrol.route")
 local Rider = require("mods.illiana_patrol.rider")
 local UI = require("mods.illiana_patrol.ui")
 local Repeat = require("mods.illiana_patrol.mark_repeat")
+local Kite = require("mods.illiana_patrol.kite")
 local M = {
 	compatible = true,
 	enabled = config.enabled,
@@ -23,7 +24,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.16.0"
+	version = "1.17.0"
 }
 
 local function copy(pos)
@@ -35,6 +36,8 @@ local function mounted(hero)
 end
 
 function M:stop(hero, state)
+	Kite.clear(hero, state)
+	state.next_kite_check = nil
 	Cycle.release(state)
 	state.melee_retreat, state.next_melee_check = nil, nil
 	state.mark_shot, state.mark_seen_ts = nil, nil
@@ -78,6 +81,8 @@ function M:notice(message)
 end
 
 function M:begin(hero, state, anchor, route)
+	Kite.clear(hero, state)
+	state.next_kite_check = nil
 	state.melee_retreat, state.next_melee_check = nil, nil
 	state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
 	route = route or self:build_route(hero, anchor)
@@ -162,6 +167,7 @@ function M:advance_request(hero, state)
 end
 
 function M:request(hero, state, anchor)
+	Kite.clear(hero, state)
 	if Escape.active(hero) then return Escape.request(self, hero, state, anchor, "flight") end
 	anchor = copy(anchor)
 	state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
@@ -300,7 +306,9 @@ function M:before_tick(store)
 				self:request(hero, state, anchor)
 			end
 			if state.request_job and not hero.health.dead then self:advance_request(hero, state) end
-			if not hero.health.dead and hero.dragon and not state.manual_ground and not state.escape then Rest.check(self, hero, state) end
+			if not hero.health.dead and hero.dragon and not state.manual_ground and not state.escape and not state.mark_kite then
+				Rest.check(self, hero, state)
+			end
 			if state.escape and not hero.health.dead then
 				local command = Escape.update(self, hero, state)
 				if command then
@@ -390,7 +398,7 @@ function M:install_hooks()
 	if not utils._illiana_patrol_hook then
 		local original = utils.force_motion_step
 		utils.force_motion_step = function(entity, dt, dest)
-			if not M:flight_step(entity, dt, dest) then
+			if not Kite.dragon_step(entity, dest) and not M:flight_step(entity, dt, dest) then
 				return original(entity, dt, dest)
 			end
 		end

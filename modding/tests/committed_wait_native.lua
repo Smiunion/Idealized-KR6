@@ -7,6 +7,9 @@ local started, restored, released, resumed = nil, false, false, false
 local retries = 0
 local saved, before, skill = {}, nil, TEST_COMMITTED_STUN and "skill_b" or "ultimate"
 function TEST_BEFORE_SKILL_TICK(M, hero, dragon, store)
+	-- Isolate the committed breath/stun retry; a ready native mark would now
+	-- legitimately take over after a completed defensive grenade.
+	dragon.ranged.attacks[2].ts = store.tick_ts
 	local state = M.states[hero]
 	if TEST_COMMITTED_STUN and state then state.defense_anchor = { x = 160, y = 30 } end
 	local kind = TEST_COMMITTED_STUN and "stun" or "breath"

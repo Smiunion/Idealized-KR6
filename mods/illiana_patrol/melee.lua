@@ -54,14 +54,14 @@ end
 
 -- Only contact and melee splash are screened here. Ranged targeting belongs
 -- to its own policy; a distant archer must not veto every legal road edge.
-function Melee.assess(hero, pos, snapshot, until_time, from_time, rally)
+function Melee.assess(hero, pos, snapshot, until_time, from_time, rally, after_unblock)
 	if not config.landing_melee_safety then return true, math.huge end
 	local margin = config.landing_margin
 	local contact_radius = radius(hero.melee and hero.melee.range or 72) + margin
 	local clearance = math.huge
 	for _, enemy in ipairs(snapshot.enemies) do
 		if snapshot.checkpoint then snapshot.checkpoint() end
-		if hero.soldier and hero.soldier.target_id == enemy.id then
+		if not after_unblock and hero.soldier and hero.soldier.target_id == enemy.id then
 			for _, id in ipairs(enemy.enemy.blockers or {}) do
 				if id == hero.id then return false, -math.huge end
 			end

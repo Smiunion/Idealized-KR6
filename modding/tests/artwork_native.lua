@@ -23,7 +23,7 @@ love = {
 	end },
 	graphics = { newImage = function(data) uploads = uploads + 1; return data end }
 }
-for _, name in ipairs({ "skills", "bolin" }) do
+for _, name in ipairs({ "mark", "skills", "bolin" }) do
 	local pair = Artwork.load(name)
 	for _, mode in ipairs({ "on", "off" }) do
 		local button = pair[mode]
@@ -44,7 +44,7 @@ for _, name in ipairs({ "skills", "bolin" }) do
 	end
 end
 manifest:close()
-assert(reads == 2 and uploads == 8 and #draws == 8)
+assert(reads == 3 and uploads == 12 and #draws == 12)
 assert(not pcall(Artwork.load, "unknown"))
 local native_load = love.filesystem.load
 love.filesystem.load = function() return nil, "missing native atlas" end
