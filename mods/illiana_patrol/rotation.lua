@@ -16,9 +16,9 @@ local function select_next(owner, hero, state, store, session)
 	local snapshot = F.snapshot(owner, store)
 	local list = hero.timed_attacks.list
 	if (not session.done.mark or config.mark_repeat_enabled) and Mark.ready(owner, hero, state, store) then return "mark" end
-	-- Automatic mark windows end with pickup. Breath is selected again from
-	-- the air, rather than feeding from wherever the human finished kiting.
-	if session.done.mark and not session.manual then return end
+	-- Automatic mark windows end with pickup. Only V permits the ground
+	-- rotation to continue into breath when native mark targets run out.
+	if not session.manual and (session.done.mark or owner.mode == "mark") then return end
 	if not session.manual and not Melee.assess(hero, hero.pos, snapshot, config.landing_melee_window, 0,
 		hero.nav_rally and hero.nav_rally.center) then return end
 	local breath

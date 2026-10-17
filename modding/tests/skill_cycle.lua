@@ -1,5 +1,5 @@
--- Scheduler fixtures inject ground windows directly to cover shared cast and
--- pickup cleanup; no production shortcut or config enables automatic landing.
+-- Scheduler fixtures enable all automatic skill types to cover shared cast and
+-- pickup cleanup; production automatically selects mark landings only.
 local harness = dofile("modding/tests/original_scripts.lua")
 local U, SU, E, GR = harness.U, harness.SU, harness.E, harness.GR
 local M, store, paths = harness.M, harness.store, harness.paths

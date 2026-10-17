@@ -89,7 +89,8 @@ assert(draws[1] == "mark-on.png" and draws[2] == "skills-on.png" and draws[3] ==
 state.manual_ground, owner.bolin_enabled = nil, true
 love.mouse.getPosition = function() return original.x + 2, original.y + 2 end
 UI.draw(owner)
-assert(draws[4] == "mark-off.png" and draws[5] == "skills-off.png" and draws[6] == "bolin-on.png" and loads == 6)
+assert(draws[4] == "mark-on.png" and draws[5] == "skills-off.png" and draws[6] == "bolin-on.png" and loads == 6,
+	"leaving V mode dimmed the always-enabled mark icon")
 assert(markers == 0)
 owner:keypressed(config.bolin_mode_key, false)
 UI.draw(owner)

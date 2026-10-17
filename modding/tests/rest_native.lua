@@ -34,7 +34,7 @@ function TEST_BEFORE_DISABLE(M, hero, dragon, store, tick)
 		if arrived and not checked_retired_key then
 			checked_retired_key = true
 			M:keypressed("f7", false)
-			assert(state.recovering and M.mode == "patrol", "retired F7 changed recovery or enabled automatic skills")
+			assert(state.recovering and M.mode == "mark", "retired F7 changed recovery or automatic mark policy")
 		end
 		if hero.health.hp == 100 then full_at = full_at or store.tick_ts end
 		if full_at and hero.pos == dragon.pos and not state.recovering then break end

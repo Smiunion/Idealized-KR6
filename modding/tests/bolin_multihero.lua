@@ -63,10 +63,10 @@ local bolin_on = H.M.bolin_enabled
 H.M:keypressed("space", false)
 assert(H.M.enabled and H.M.bolin_enabled == bolin_on)
 H.M:keypressed("f7", false)
-assert(H.M.mode == "patrol" and H.M.enabled and H.M.bolin_enabled)
+assert(H.M.mode == "mark" and H.M.enabled and H.M.bolin_enabled)
 H.tick(2)
 H.M:keypressed("f7", false)
-assert(H.M.mode == "patrol" and H.M.enabled and H.M.bolin_enabled)
+assert(H.M.mode == "mark" and H.M.enabled and H.M.bolin_enabled)
 for _, key in ipairs({ "f6", "f8", "f9" }) do H.M:keypressed(key, false) end
 local count = #H.projectiles
 H.tick(10)

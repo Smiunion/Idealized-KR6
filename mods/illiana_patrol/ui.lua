@@ -75,6 +75,11 @@ function UI.ground_active(owner, hero)
 	return state.manual_ground == true
 end
 
+function UI.mark_active(owner, hero)
+	return owner.enabled and owner.compatible ~= false and not hero.pending_removal and
+		not (hero.health and hero.health.dead)
+end
+
 function UI.progress(owner, hero, name)
 	local attack = name == "mark" and hero.dragon and hero.dragon.ranged and hero.dragon.ranged.attacks[2] or
 		name == "skills" and hero.timed_attacks and hero.timed_attacks.list[3]
@@ -135,6 +140,8 @@ function UI.draw(owner)
 			local available, active
 			if control.template == "hero_bolin" then
 				available, active = owner.compatible ~= false, owner.bolin_enabled
+			elseif control.artwork == "mark" then
+				available, active = owner.enabled, UI.mark_active(owner, bounds.hero)
 			else
 				available, active = owner.enabled, UI.ground_active(owner, bounds.hero)
 			end

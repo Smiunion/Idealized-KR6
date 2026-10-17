@@ -183,7 +183,7 @@ function Cycle.update(owner, hero, state, store)
 			return
 		end
 	end
-	if owner.mode ~= "skills" then
+	if owner.mode ~= "skills" and owner.mode ~= "mark" then
 		if state.mark_kite then
 			Kite.clear(hero, state)
 			state.mark_open, state.stun_open = nil, nil
@@ -276,7 +276,8 @@ function Cycle.update(owner, hero, state, store)
 		if hero.pos == hero.dragon.pos then
 			hero.dragon.ride_to, hero.dragon.carry_to = state.target, state.target
 		end
-		owner.status = state.cast_kind == "stun" and "Landing to defend with stun" or "Landing for Dragon Breath"
+		owner.status = state.cast_kind == "mark" and "Landing for continuous marking" or
+			state.cast_kind == "stun" and "Landing to defend with stun" or "Landing for Dragon Breath"
 		return
 	end
 	-- The final airborne check commits this cast. Once dismounted, release only

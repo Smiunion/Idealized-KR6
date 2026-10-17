@@ -214,7 +214,7 @@ function Planner.breath(owner, hero, snapshot, pos, at)
 	return best and best.hits > 0 and best or nil
 end
 
-local function curve_candidates(owner, hero, state, store, snapshot)
+local function curve_candidates(owner, hero, state, store, snapshot, only_kind)
 	local ranked, spatial = {}, {}
 	local speed = hero.dragon.force_motion and hero.dragon.force_motion.max_v or 540
 	local list = hero.timed_attacks.list
@@ -243,7 +243,7 @@ local function curve_candidates(owner, hero, state, store, snapshot)
 				possible, mark_possible, score = true, true, score + config.mark_priority_bonus
 			end
 		end
-		for _, index in ipairs({ 3, 2 }) do
+		for _, index in ipairs(only_kind == "mark" and {} or { 3, 2 }) do
 			local attack = list[index]
 			local remaining = F.remaining(attack, store.tick_ts)
 			if remaining <= math.min(config.skill_preposition_window, arrival + config.skill_preposition_margin) then
@@ -346,15 +346,19 @@ end
 
 function Planner.select(owner, hero, state, store, yield_work)
 	local list = hero.timed_attacks and hero.timed_attacks.list or {}
-	if math.min(F.remaining(list[3], store.tick_ts), F.remaining(list[2], store.tick_ts),
-		F.remaining(hero.dragon.ranged and hero.dragon.ranged.attacks[2], store.tick_ts)) > config.skill_preposition_window then return nil end
+	local only_kind = owner.mode == "mark" and "mark" or nil
+	local mark_remaining = Tactics.remaining(hero.dragon.ranged and hero.dragon.ranged.attacks[2], state, store.tick_ts)
+	if only_kind then
+		if mark_remaining > 0 then return nil end
+	elseif math.min(F.remaining(list[3], store.tick_ts), F.remaining(list[2], store.tick_ts),
+		mark_remaining) > config.skill_preposition_window then return nil end
 	local snapshot = F.snapshot(owner, store)
 	snapshot.checkpoint = yield_work
 	if #snapshot.enemies == 0 then return nil end
 	local best, best_score
 	local function consider(pos)
 		checkpoint(snapshot)
-		local plan, score = evaluate_point(owner, hero, state, store, snapshot, pos)
+		local plan, score = evaluate_point(owner, hero, state, store, snapshot, pos, only_kind)
 		if plan and preferred(plan, score, best, best_score) then best, best_score = plan, score end
 	end
 	if state.route.pending_landings then
@@ -363,7 +367,7 @@ function Planner.select(owner, hero, state, store, yield_work)
 		route.landings, route.pending_landings = scan and scan.landings or route.targets, nil
 	end
 	if state.route.landings then
-		for _, pos in ipairs(curve_candidates(owner, hero, state, store, snapshot)) do consider(pos) end
+		for _, pos in ipairs(curve_candidates(owner, hero, state, store, snapshot, only_kind)) do consider(pos) end
 	else
 		consider(state.anchor)
 		for ni = state.route.first, state.route.last, 2 do
@@ -381,9 +385,10 @@ end
 -- Only this point is evaluated; map geometry and other candidates are reused.
 function Planner.validate(owner, hero, state, store, plan, yield_work)
 	if not plan or not state.route or not plan.goals or not plan.pos then return nil end
+	local kind = plan.kind or (plan.goals.ultimate ~= nil and "breath" or "stun")
+	if owner.mode == "mark" and kind ~= "mark" then return nil end
 	local snapshot = F.snapshot(owner, store)
 	snapshot.checkpoint = yield_work
-	local kind = plan.kind or (plan.goals.ultimate ~= nil and "breath" or "stun")
 	return evaluate_point(owner, hero, state, store, snapshot, plan.pos, kind)
 end
 

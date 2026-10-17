@@ -38,11 +38,11 @@ function TEST_BEFORE_DISABLE(M, hero, dragon, store, tick)
 	dragon.cast_ult=true
 	local route, target = state.route, hero.nav_rally.pos
 	M:keypressed("f7",false)
-	assert(M.enabled and M.mode=="patrol" and state.route==route and hero.nav_rally.pos==target,
-		"switching to skills rebuilt the route or interrupted a skill")
+	assert(M.enabled and M.mode=="mark" and state.route==route and hero.nav_rally.pos==target,
+		"retired F7 rebuilt the route or interrupted a skill")
 	M:keypressed("f7",false)
-	assert(M.enabled and M.mode=="patrol" and dragon.cast_ult and state.route==route,
-		"switching to flight stopped active control or interrupted a skill")
+	assert(M.enabled and M.mode=="mark" and dragon.cast_ult and state.route==route,
+		"retired F7 stopped active control or interrupted a skill")
 	for _, key in ipairs({"f6","f8","f9"}) do M:keypressed(key,false) end
 	assert(M.geometry=="curve" and not state.pending_anchor, "removed F8 control still changed flight")
 	dragon.cast_ult=nil

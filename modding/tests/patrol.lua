@@ -35,7 +35,7 @@ print("PASS: road bounds, 10,000 turn steps, smooth approach, invalid gaps, shor
 
 NF_RALLY = 1
 local M = require("mods.illiana_patrol.main")
-assert(M.enabled and M.bolin_enabled and M.mode == "patrol", "default flight and Bolin automation must be enabled, skills off")
+assert(M.enabled and M.bolin_enabled and M.mode == "mark", "default flight, automatic mark and Bolin must be enabled")
 M.paths = paths
 M.entities = { filter_iter = function(self, entities) return pairs(entities) end }
 local hero = {

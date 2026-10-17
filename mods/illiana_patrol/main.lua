@@ -20,12 +20,12 @@ local M = {
 	bolin_rapid_only = config.bolin_rapid_only,
 	bolin_states = setmetatable({}, { __mode = "k" }),
 	bolin_status = "Bolin: waiting for a basic shot",
-	-- Only a per-hero V command can select a managed ground skill window.
-	mode = "patrol",
+	-- Mark landings are always automatic; V owns ground breath and stun.
+	mode = "mark",
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.19.0"
+	version = "1.20.0"
 }
 
 local function copy(pos)
