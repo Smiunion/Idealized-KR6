@@ -51,6 +51,30 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		M.states[hero].input_command = { mode = mode, target = target }
 	end
 	M.mode = "patrol"
+	if TEST_UNMANAGED_MARK then
+		-- Let the original ground coroutines choose their own skills. No V
+		-- command, landing plan, attack reservations or managed rotation exists.
+		hero.nav_rally.new = false
+		hero.timed_attacks.list[2].disabled, hero.timed_attacks.list[3].disabled = true, true
+		dragon.timed_attacks.list[1].disabled = true
+		step(8)
+		local state = M.states[hero]
+		assert(#events >= 8 and (state.completed.skill_a or 0) >= 8, "unmanaged ground casts did not repeat")
+		assert(not state.route and not state.rotation and not state.manual_ground and not state.reservations,
+			"native ground repeat created a managed rotation")
+		assert(M.mode == "patrol" and not dragon.chase and hero.pos ~= dragon.pos)
+		for _, event in ipairs(events) do
+			assert(event.ts == events[1].ts and event.ts < 0, "F7 OFF cast settled its cooldown")
+			assert(event.x == events[1].x and event.y == events[1].y, "unmanaged repeat moved the hero")
+		end
+		local before = #events
+		move("flight", 420)
+		step(6)
+		assert(hero.pos == dragon.pos and #events <= before + 1, "native repeat blocked manual flight")
+		print(string.format("PASS: %d Hz F7 OFF, native ground mark repeats without V or managed rotation; manual flight preserved",
+			1 / store.tick_length))
+		return
+	end
 	step(3)
 	-- Hold other skills ready states back while measuring marking cadence.
 	hero.timed_attacks.list[2].ts, hero.timed_attacks.list[3].ts = 10000, 10000

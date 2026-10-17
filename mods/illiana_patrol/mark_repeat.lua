@@ -7,8 +7,7 @@ local function eligible(owner, hero, state, store)
 	return config.mark_repeat_enabled and owner.enabled and owner.compatible and owner.store == store and
 		not store.paused and not store.game_outcome and not owner.cinematic and not hero.health.dead and
 		not hero.pending_removal and hero.dragon and hero.pos ~= hero.dragon.pos and
-		(state.manual_ground or owner.mode == "skills") and state.breath_window and state.mark_open and
-		state.rotation and state.rotation.kind == "mark" and not state.pending_ground and
+		not state.pending_ground and
 		not state.pending_anchor and not state.request_job and not state.rest_job and not state.recovering and
 		not state.escape and not hero.nav_rally.new and not hero.mount_ts and hero.can_transfer ~= false
 end
@@ -35,6 +34,7 @@ end
 
 -- Queue evidence is required: elapsed animation time alone cannot prove that a
 -- projectile survived the native windup. No projectile or cooldown is created here.
+-- F7 only controls automatic landing; native ground casts also cancel their tail.
 function Repeat.record(owner, entity, store)
 	local source = entity.bullet and store.entities[entity.bullet.source_id]
 	if not source or source.template_name ~= "decal_illiana_dragon" then return end

@@ -1,7 +1,7 @@
 local Repeat = require("mods.illiana_patrol.mark_repeat")
 local config = require("mods.illiana_patrol.config")
 local store = { entities = {}, tick_ts = 20 }
-local owner = { states = {}, enabled = true, compatible = true, mode = "skills", store = store }
+local owner = { states = {}, enabled = true, compatible = true, mode = "patrol", store = store }
 package.loaded.utils = { animation_finished = function() return false end }
 local function actor(id)
 	local hero = { id = id, health = {}, pos = {}, nav_rally = {} }
@@ -9,7 +9,7 @@ local function actor(id)
 		ranged = { attacks = { {}, { animation = "skill_a", bullet = "mark", ts = -12 } } },
 		render = { sprites = { { name = "skill_a", ts = 19 } } } }
 	hero.dragon = dragon
-	local state = { breath_window = true, mark_open = true, rotation = { kind = "mark" } }
+	local state = {}
 	store.entities[id], store.entities[id + 1], owner.states[hero] = hero, dragon, state
 	return hero, dragon, state, { template_name = "mark", bullet = { source_id = dragon.id } }
 end
@@ -26,6 +26,8 @@ Repeat.after_tick(store)
 assert(not d1.chase and not d2.chase and s1.completed.skill_a == 1 and s2.completed.skill_a == 1,
 	"duplicate callback or shared state corrupted cast accounting")
 assert(d1.ranged.attacks[2].ts == -12 and d2.ranged.attacks[2].ts == -12)
+assert(not s1.rotation and not s1.manual_ground and owner.mode == "patrol",
+	"tail cancellation required or created a managed skill rotation")
 
 local function reset()
 	s1.mark_shot, s1.mark_seen_ts = nil, nil
