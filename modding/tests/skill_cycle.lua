@@ -89,6 +89,8 @@ end
 function E:get_template() return { bullet = { flight_time = 20 / 30 } } end
 simulation = {
 	queue_insert_entity = function(self, entity)
+		local system = package.loaded.systems.main_script
+		system:on_queue(entity, store, true)
 		if entity.template_name == "bullet_illiana_skill_b" then
 			projectiles[#projectiles + 1] = store.tick_ts + 20 / 30
 		end
@@ -119,6 +121,20 @@ M:install_hooks()
 local hc = coroutine.create(harness.scripts.hero_illiana.update)
 local dc = coroutine.create(harness.scripts.decal_illiana_dragon.update)
 local airborne, ground_frames, phases, first_window = 0, 0, {}, nil
+local finished
+local system = package.loaded.systems.main_script
+system._illiana_patrol_hook = nil
+function system:on_update()
+	local active = M.states[hero]
+	if finished then assert(active.phase == "patrol" or active.rotation or active.manual_ground or active.recovering,
+		"completed breath waited without flight, follow-up stun or recovery") end
+	if active.breath_window and not first_window then first_window = table.deepclone(active.completed or {}) end
+	for _, pair in ipairs({ { hc, hero }, { dc, dragon } }) do
+		local ok, err = coroutine.resume(pair[1], pair[2], store, {})
+		assert(ok, debug.traceback(pair[1], tostring(err)))
+	end
+end
+M:install_hooks()
 local function tick(count)
 	for i = 1, count do
 		store.tick_ts = store.tick_ts + store.tick_length
@@ -133,19 +149,11 @@ local function tick(count)
 		end
 		if TEST_BEFORE_SKILL_TICK then TEST_BEFORE_SKILL_TICK(M, hero, dragon, store) end
 		local current = M.states[hero]
-		local finished = current and current.goals and current.goals.ultimate ~= nil and
+		finished = current and current.goals and current.goals.ultimate ~= nil and
 			(current.completed and current.completed.ultimate or 0) > current.goals.ultimate and
 			not current.recovering and not current.escape and not current.pending_anchor and not current.request_job and not hero.nav_rally.new and
 			not Cycle.busy(hero)
-		M:before_tick(store)
-		if finished then assert(current.phase == "patrol" or current.rotation or current.manual_ground or current.recovering,
-			"completed breath waited without flight, follow-up stun or recovery") end
-		local active = M.states[hero]
-		if active.breath_window and not first_window then first_window = table.deepclone(active.completed or {}) end
-		for _, pair in ipairs({ { hc, hero }, { dc, dragon } }) do
-			local ok, err = coroutine.resume(pair[1], pair[2], store, {})
-			assert(ok, debug.traceback(pair[1], tostring(err)))
-		end
+		system:on_update(store.tick_length, store.tick_ts, store)
 		local state = M.states[hero]
 		if state.reservations and next(state.reservations) then
 			assert(not hero.dragon_skill_c_in_progress, "bite preempted a reserved breath window")

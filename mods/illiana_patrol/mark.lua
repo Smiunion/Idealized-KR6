@@ -46,17 +46,22 @@ function Mark.predict(owner, hero, snapshot, pos, at)
 		if snapshot.checkpoint then snapshot.checkpoint() end
 	end
 	return { ledger = ledger, damage = Economy.total(ledger), hits = hits,
-		finish = at + 36 / 30, end_pos = pos }
+		finish = at + 36 / 30, start = at, end_pos = pos }
 end
 
-function Mark.evaluate(owner, hero, state, snapshot, store, mark, manual)
-	local duration = mark.finish + 10 / 30 + config.skill_ground_min
+function Mark.interval(hero, store)
+	return (hero.dragon.ranged.attacks[2].shoot_time or 17 / 30) + 4 * (store.tick_length or 1 / 30)
+end
+
+function Mark.evaluate(owner, hero, state, snapshot, store, mark, manual, continuing)
+	local finish = config.mark_repeat_enabled and (mark.start or 0) + Mark.interval(hero, store) or mark.finish
+	local duration = continuing and config.mark_repeat_enabled and finish or finish + 10 / 30 + config.skill_ground_min
 	local flight = manual and 0 or Economy.airborne(owner, hero, state, snapshot, store, duration)
 	-- Direct true damage is a conservative floor. Armor reduction is not given
 	-- speculative tower/ally credit without their actual future target choices.
 	return { skill_damage = mark.damage, flight_damage = flight, duration = duration,
 		net = mark.damage - flight, worthwhile = mark.damage >= config.skill_min_damage and
-			flight < math.huge and mark.damage >= flight * config.mark_flight_ratio }
+			flight < math.huge and mark.damage >= flight * (continuing and config.mark_repeat_enabled and 1 or config.mark_flight_ratio) }
 end
 
 return Mark

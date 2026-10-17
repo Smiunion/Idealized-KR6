@@ -11,6 +11,7 @@ local Defense = require("mods.illiana_patrol.defense")
 local Route = require("mods.illiana_patrol.route")
 local Rider = require("mods.illiana_patrol.rider")
 local UI = require("mods.illiana_patrol.ui")
+local Repeat = require("mods.illiana_patrol.mark_repeat")
 local M = {
 	compatible = true,
 	enabled = config.enabled,
@@ -22,7 +23,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.14.0"
+	version = "1.15.0"
 }
 
 local function copy(pos)
@@ -35,6 +36,7 @@ end
 
 function M:stop(hero, state)
 	Cycle.release(state)
+	state.mark_shot, state.mark_seen_ts = nil, nil
 	state.escape = nil
 	state.rotation, state.mark_open, state.next_ground_check = nil, nil, nil
 	state.manual_ground, state.pending_ground, state.ground_arrived, state.ground_adjusted = nil, nil, nil, nil
@@ -321,6 +323,10 @@ function M:before_tick(store)
 	end
 end
 
+function M:after_tick(store)
+	Repeat.after_tick(store)
+end
+
 function M:flight_step(dragon, dt, dest)
 	local entry = dragon._illiana_patrol
 	if not self.enabled or self.cinematic or not entry or not entry.state.route or
@@ -362,6 +368,7 @@ function M:install_hooks()
 			if insertion then
 				Bolin.record(M, entity, store)
 				Cycle.record_projectile(M, entity, store)
+				Repeat.record(M, entity, store)
 			end
 			return result
 		end
@@ -371,7 +378,10 @@ function M:install_hooks()
 		local original = systems.main_script.on_update
 		systems.main_script.on_update = function(system, dt, ts, store)
 			M:before_tick(store)
-			return original(system, dt, ts, store)
+			Repeat.before_tick(M, store)
+			local result = original(system, dt, ts, store)
+			M:after_tick(store)
+			return result
 		end
 		systems.main_script._illiana_patrol_hook = true
 	end

@@ -14,16 +14,27 @@ end
 local function select_next(owner, hero, state, store, session)
 	local snapshot = F.snapshot(owner, store)
 	local list = hero.timed_attacks.list
-	if not session.done.mark and Tactics.remaining(hero.dragon.ranged.attacks[2], state, store.tick_ts) == 0 then
-		local mark = Mark.predict(owner, hero, snapshot, hero.pos, 0)
-		if mark and Mark.evaluate(owner, hero, state, snapshot, store, mark, session.manual).worthwhile then return "mark" end
+	local mark, breath
+	if (not session.done.mark or config.mark_repeat_enabled) and
+		Tactics.remaining(hero.dragon.ranged.attacks[2], state, store.tick_ts) == 0 then
+		mark = Mark.predict(owner, hero, snapshot, hero.pos, 0)
+		if mark and not Mark.evaluate(owner, hero, state, snapshot, store, mark, session.manual, session.done.mark).worthwhile then mark = nil end
+		if mark and not session.done.mark then return "mark" end
 	end
-	if not session.done.breath and Tactics.remaining(list[3], state, store.tick_ts) == 0 then
-		local breath = Planner.breath(owner, hero, snapshot, hero.pos, 0)
-		if breath and (session.manual or Economy.evaluate(owner, hero, state, snapshot, store, hero.pos, breath).worthwhile) then
-			return "breath"
+	if (not session.done.breath or config.mark_repeat_enabled and session.done.mark) and
+		Tactics.remaining(list[3], state, store.tick_ts) == 0 then
+		breath = Planner.breath(owner, hero, snapshot, hero.pos, 0)
+		if breath and not session.manual and not Economy.evaluate(owner, hero, state, snapshot, store, hero.pos, breath).worthwhile then
+			breath = nil
 		end
 	end
+	if mark then
+		-- Reassess at actual shot boundaries, without another map search. Breath
+		-- wins only when its effective damage per occupied second beats repeat.
+		local duration = breath and breath.finish + F.distance(breath.end_pos, hero.pos) / config.dragon_breath_speed
+		if not breath or mark.damage / Mark.interval(hero, store) >= breath.damage / math.max(0.01, duration) then return "mark" end
+	end
+	if breath then return "breath" end
 	-- Automatic rotations fit the grenade into breath. Do not add a new ground
 	-- stop after mark/breath just to spend a non-damaging ability. Manual ground
 	-- has no flight opportunity cost and may use it as the last ready action.
@@ -33,6 +44,7 @@ end
 
 local function start(state, session, kind, now)
 	session.kind, session.before, session.opened_at = kind, completed(state, kind), now
+	if kind == "breath" then session.stun_before, session.done.stun, session.next_stun_check = nil, nil, nil end
 	state.goals = { [names[kind]] = session.before }
 	state.mark_open, state.breath_open, state.stun_open = kind == "mark", kind == "breath", kind == "stun"
 end

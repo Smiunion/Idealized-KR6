@@ -36,6 +36,7 @@ return {
 	skill_min_damage = 8,
 	breath_flight_ratio = 0.9,
 	mark_flight_ratio = 0.9,
+	mark_repeat_enabled = true,
 	mark_priority_bonus = 1000,
 	breath_fire_credit = 0.5,
 	defense_radius = 100,

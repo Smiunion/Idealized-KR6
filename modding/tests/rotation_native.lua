@@ -1,4 +1,6 @@
 TEST_SIMULATION_FPS = 60
+-- Preserve coverage of the ordinary, cooldown-settled rotation as an opt-out.
+require("mods.illiana_patrol.config").mark_repeat_enabled = false
 function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 	local U, E = package.loaded.utils, package.loaded.entity_db
 	local Planner = require("mods.illiana_patrol.planner")

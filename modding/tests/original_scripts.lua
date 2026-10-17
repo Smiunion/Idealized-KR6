@@ -118,7 +118,7 @@ local hero_template, dragon_template = table.deepclone(hero), table.deepclone(dr
 hero.dragon = dragon
 store.entities = { hero, dragon }
 local M = require("mods.illiana_patrol.main")
-package.loaded.systems = { main_script = { on_update = function() end } }
+package.loaded.systems = { main_script = { on_update = function() end, on_queue = function() end } }
 M:install_hooks()
 local hc, dc = coroutine.create(scripts.hero_illiana.update), coroutine.create(scripts.decal_illiana_dragon.update)
 local function resume(co, entity)
