@@ -6,6 +6,7 @@ local Economy = require("mods.illiana_patrol.economy")
 local Tactics = require("mods.illiana_patrol.tactics")
 local Embers = require("mods.illiana_patrol.embers")
 local Mark = require("mods.illiana_patrol.mark")
+local Melee = require("mods.illiana_patrol.melee")
 local bit = require("bit")
 local Planner = {}
 local priority = { mark = 3, breath = 2, stun = 1 }
@@ -252,7 +253,8 @@ local function curve_candidates(owner, hero, state, store, snapshot)
 			end
 		end
 		if possible then
-			ranked[#ranked + 1] = { pos = pos, score = score }
+			local safe, clearance = Melee.assess(hero, pos, snapshot, arrival + config.landing_melee_window, arrival)
+			if safe then ranked[#ranked + 1] = { pos = pos, score = score + Melee.bonus(clearance) } end
 		end
 	end
 	table.sort(ranked, function(a, b)
@@ -290,7 +292,9 @@ local function evaluate_point(owner, hero, state, store, snapshot, pos, only_kin
 	local function accept(kind, value, at, economy, duration, score)
 		local rejected = state.rejected_landing
 		if rejected and rejected.kind == kind and store.tick_ts < rejected.until_ts and F.distance(pos, rejected.pos) < 24 then return end
-		score = score - F.distance(pos, state.anchor) * 0.002
+		local safe, clearance = Melee.assess(hero, pos, snapshot, math.max(at + config.landing_melee_window, duration), at)
+		if not safe then return end
+		score = score + Melee.bonus(clearance) - F.distance(pos, state.anchor) * 0.002
 		if preferred({ kind = kind }, score, best, best_score) then
 			local name = kind == "breath" and "ultimate" or kind == "mark" and "skill_a" or "skill_b"
 			best, best_score = { pos = { x = pos.x, y = pos.y }, kind = kind,

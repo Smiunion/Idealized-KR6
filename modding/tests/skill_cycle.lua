@@ -112,8 +112,8 @@ function SU.soldier_pick_melee_target(s, entity)
 	local found = U.find_enemies_in_range(s.entities, entity.pos, 0, entity.melee.range, 0, F_FLYING)
 	return found and found[1]
 end
--- Landing selection no longer excludes damage threats. Keep native melee
--- eligibility/retry behavior while omitting unrelated melee damage simulation.
+-- Keep native melee eligibility/retry behavior while omitting unrelated
+-- melee damage simulation; landing safety is checked by the plugin itself.
 function SU.soldier_move_to_slot_step() return false end
 function SU.soldier_pick_melee_attack() return nil end
 M.states, M.enabled, M.mode = setmetatable({}, { __mode = "k" }), true, "skills"

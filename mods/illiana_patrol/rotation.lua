@@ -4,6 +4,7 @@ local Economy = require("mods.illiana_patrol.economy")
 local Mark = require("mods.illiana_patrol.mark")
 local Tactics = require("mods.illiana_patrol.tactics")
 local config = require("mods.illiana_patrol.config")
+local Melee = require("mods.illiana_patrol.melee")
 local Rotation = {}
 local names = { mark = "skill_a", breath = "ultimate", stun = "skill_b" }
 
@@ -13,6 +14,8 @@ end
 
 local function select_next(owner, hero, state, store, session)
 	local snapshot = F.snapshot(owner, store)
+	if not session.manual and not Melee.assess(hero, hero.pos, snapshot, config.landing_melee_window, 0,
+		hero.nav_rally and hero.nav_rally.center) then return end
 	local list = hero.timed_attacks.list
 	local mark, breath
 	if (not session.done.mark or config.mark_repeat_enabled) and
@@ -24,6 +27,9 @@ local function select_next(owner, hero, state, store, session)
 	if (not session.done.breath or config.mark_repeat_enabled and session.done.mark) and
 		Tactics.remaining(list[3], state, store.tick_ts) == 0 then
 		breath = Planner.breath(owner, hero, snapshot, hero.pos, 0)
+		if breath and not session.manual and not Melee.assess(hero, hero.pos, snapshot,
+			breath.finish + F.distance(breath.end_pos, hero.pos) / config.dragon_breath_speed + 10 / 30, 0,
+			hero.nav_rally and hero.nav_rally.center) then breath = nil end
 		if breath and not session.manual and not Economy.evaluate(owner, hero, state, snapshot, store, hero.pos, breath).worthwhile then
 			breath = nil
 		end

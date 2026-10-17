@@ -154,6 +154,48 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 	assert(M.mode == "patrol" and hero.pos == dragon.pos and #events <= before + 1,
 		"F7 OFF did not end automatic repeat and return to flight")
 	print("PASS: F7 automatic repeat and F7 OFF flight handoff")
+	if TEST_MELEE_RETREAT then
+		M.mode, dragon.ranged.attacks[2].ts = "skills", -100
+		before = #events
+		for _ = 1, math.ceil(15 / store.tick_length) do
+			tick(1)
+			if state.phase == "ground" and #events >= before + 2 then break end
+		end
+		assert(state.phase == "ground" and #events >= before + 2, "safe automatic mark window did not start")
+		local last_shot = events[#events].time
+		for _ = 1, math.ceil(1 / store.tick_length) do
+			tick(1)
+			local sprite = dragon.render.sprites[1]
+			if sprite.name == "skill_a" and sprite.ts > last_shot then break end
+		end
+		assert(dragon.render.sprites[1].name == "skill_a" and dragon.render.sprites[1].ts > last_shot,
+			"next native mark windup did not start")
+		local target = enemies[1]
+		target.pos = { x = hero.nav_rally.center.x + 110, y = hero.nav_rally.center.y }
+		target.motion.speed = { x = -30, y = 0 }
+		assert(not require("mods.illiana_patrol.melee").assess(hero, hero.pos,
+			require("mods.illiana_patrol.forecast").snapshot(M, store), 2, 0, hero.nav_rally.center),
+			"fixture did not predict melee contact")
+		before = #events
+		local retreat, rejected_before = nil, state.rejected_landing
+		for _ = 1, math.ceil(5 / store.tick_length) do
+			tick(1)
+			-- Pickup clears the transient flag in the same tick when no animation
+			-- is busy; the rejected landing also records that safety handoff.
+			retreat = retreat or state.melee_retreat or state.rejected_landing ~= rejected_before
+			if retreat and hero.pos == dragon.pos and state.phase == "patrol" then break end
+		end
+		assert(retreat and hero.pos == dragon.pos and state.phase == "patrol",
+			string.format("approaching melee did not return repeat to flight: retreat=%s mounted=%s phase=%s status=%s",
+				tostring(retreat), tostring(hero.pos == dragon.pos), tostring(state.phase), tostring(M.status)))
+		assert(#events <= before + 1, "unsafe repeat scheduled more than the current windup")
+		M.mode, target.motion.speed.x = "patrol", 0
+		move("ground", target.pos.x)
+		step(5)
+		assert(state.manual_ground and hero.pos ~= dragon.pos and not state.melee_retreat,
+			"automatic safety overrode a manual ground destination")
+		print("PASS: approaching melee ends automatic repeat before contact; V ground stays under manual control")
+	end
 
 	-- Pause and teardown cannot leave an owned chase flag behind.
 	Repeat.after_tick(store)

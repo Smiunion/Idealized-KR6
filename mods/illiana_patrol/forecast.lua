@@ -47,7 +47,8 @@ function Forecast.position(paths, enemy, seconds)
 end
 
 function Forecast.snapshot(owner, store)
-	local snapshot = { enemies = {}, projectiles = {}, cache = {}, origins = {}, paths = owner.paths }
+	local snapshot = { enemies = {}, projectiles = {}, cache = {}, origins = {}, paths = owner.paths,
+		entities = store.entities }
 	for _, entity in pairs(store.entities) do
 		local bullet = entity.bullet
 		local source = bullet and store.entities[bullet.source_id]

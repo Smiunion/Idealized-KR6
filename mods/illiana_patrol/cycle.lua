@@ -3,6 +3,8 @@ local Planner = require("mods.illiana_patrol.planner")
 local Work = require("mods.illiana_patrol.work")
 local Tactics = require("mods.illiana_patrol.tactics")
 local Rotation = require("mods.illiana_patrol.rotation")
+local Melee = require("mods.illiana_patrol.melee")
+local F = require("mods.illiana_patrol.forecast")
 local Cycle = {}
 
 local function distance(a, b)
@@ -273,11 +275,28 @@ function Cycle.update(owner, hero, state, store)
 	end
 	-- The final airborne check commits this cast. Once dismounted, release only
 	-- the approved skill and let the native coroutine retry its legal targets.
-	-- Ground danger, lower damage and retry delays must not order another flight.
+	-- Only a new melee-contact risk can revoke the committed ground window;
+	-- missing targets, ranged presence and native retry delays keep their cast.
 	local grounded = hero.pos ~= hero.dragon.pos and not hero.mount_ts and
 		not hero.nav_rally.new and not animation_busy(hero, "walk_2_out")
 	if not grounded then owner.status = "Landing - committed skill pending"; return end
 	if state.phase ~= "ground" then state.phase, state.phase_ts = "ground", now end
+	if config.landing_melee_safety and not state.melee_retreat and now >= (state.next_melee_check or 0) then
+		state.next_melee_check = now + config.skill_check_interval
+		local horizon = config.landing_melee_window
+		if not state.rotation and state.cast_kind == "breath" and state.economy then
+			horizon = math.max(horizon, state.economy.duration)
+		end
+		state.melee_retreat = not Melee.assess(hero, hero.pos, F.snapshot(owner, store), horizon, 0, hero.nav_rally.center)
+	end
+	if state.melee_retreat then
+		-- Stop scheduling new actions, but let a native windup generate its shot
+		-- or an already-running breath finish before handing back to pickup.
+		state.mark_open, state.breath_open, state.stun_open = nil, nil, nil
+		Cycle.reserve(hero, state)
+		if not Cycle.busy(hero) then resume(owner, hero, state, now, "Melee approaching - resuming flight", true) end
+		return
+	end
 	if Rotation.update(owner, hero, state, store, false, Cycle) then
 		resume(owner, hero, state, now, "Skill rotation complete - taking off")
 	else owner.status = "Casting - mark, breath and concurrent stun" end

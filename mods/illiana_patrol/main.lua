@@ -23,7 +23,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.15.1"
+	version = "1.16.0"
 }
 
 local function copy(pos)
@@ -36,6 +36,7 @@ end
 
 function M:stop(hero, state)
 	Cycle.release(state)
+	state.melee_retreat, state.next_melee_check = nil, nil
 	state.mark_shot, state.mark_seen_ts = nil, nil
 	state.escape = nil
 	state.rotation, state.mark_open, state.next_ground_check = nil, nil, nil
@@ -77,6 +78,7 @@ function M:notice(message)
 end
 
 function M:begin(hero, state, anchor, route)
+	state.melee_retreat, state.next_melee_check = nil, nil
 	state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
 	route = route or self:build_route(hero, anchor)
 	if not route then
