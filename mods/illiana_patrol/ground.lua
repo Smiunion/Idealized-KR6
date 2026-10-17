@@ -9,6 +9,7 @@ end
 
 function Ground.request(owner, hero, state, anchor)
 	Kite.clear(hero, state)
+	state.kite_hit_until = nil
 	if Escape.active(hero) then return Escape.request(owner, hero, state, anchor, "ground") end
 	state.manual_ground, state.pending_ground = true, copy(anchor)
 	state.request_job, state.pending_anchor, state.pending_route = nil, nil, nil

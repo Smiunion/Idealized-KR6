@@ -42,7 +42,7 @@ end
 for _, flag in ipairs({ "pending_ground", "pending_anchor", "request_job", "rest_job", "recovering", "escape" }) do
 	reset(); s1[flag] = true
 	Repeat.before_tick(owner, store); Repeat.record(owner, b1, store); Repeat.after_tick(store)
-	assert(not d1.chase and not s1.mark_shot, flag .. " lost to a repeat pulse")
+	assert(s1.mark_shot and not d1.chase, flag .. " discarded a confirmed shot instead of canceling its tail")
 	s1[flag] = nil
 end
 for _, flag in ipairs({ "cast_ult", "ult_path", "treat", "ride_to" }) do
@@ -51,7 +51,7 @@ for _, flag in ipairs({ "cast_ult", "ult_path", "treat", "ride_to" }) do
 	assert(not d1.chase and not s1.mark_shot, flag .. " was interrupted")
 	d1[flag] = nil
 end
-for _, flag in ipairs({ "cinematic", "disabled", "dead", "manual", "version" }) do
+for _, flag in ipairs({ "cinematic", "disabled", "dead", "version" }) do
 	reset()
 	owner.cinematic, owner.enabled, owner.compatible = flag == "cinematic", flag ~= "disabled", flag ~= "version"
 	h1.health.dead, h1.nav_rally.new = flag == "dead", flag == "manual"
@@ -59,6 +59,19 @@ for _, flag in ipairs({ "cinematic", "disabled", "dead", "manual", "version" }) 
 	assert(not d1.chase and not s1.mark_shot, flag .. " admitted a pulse")
 end
 owner.cinematic, owner.enabled, owner.compatible, h1.health.dead, h1.nav_rally.new = nil, true, true, false, false
+
+reset()
+h1.nav_rally.new = true
+Repeat.install(owner)
+Repeat.before_tick(owner, store); Repeat.record(owner, b1, store)
+assert(d1.chase, "manual rally suppressed the confirmed tail cancellation")
+d1.chase = false
+package.loaded.utils.animation_finished(d1)
+assert(d1.chase, "human walk cleared the pulse before the dragon's tail check")
+d1.render.sprites[1].name = "idle"
+Repeat.after_tick(store)
+h1.nav_rally.new = false
+assert(not d1.chase, "owned pulse leaked after a manual rally")
 
 -- Native movement issued later in the same update owns the pickup request.
 reset()

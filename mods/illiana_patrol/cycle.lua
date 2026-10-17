@@ -294,7 +294,7 @@ function Cycle.update(owner, hero, state, store)
 	if not grounded then owner.status = "Landing - committed skill pending"; return end
 	if state.phase ~= "ground" then state.phase, state.phase_ts = "ground", now end
 	local marking = state.rotation and state.rotation.kind == "mark" or not state.rotation and state.cast_kind == "mark"
-	if marking and config.mark_kiting then
+	if config.mark_kiting then
 		local kiting = Kite.update(owner, hero, state, store, Cycle)
 		if kiting == "done" then resume(owner, hero, state, now, "Mark targets exhausted - taking off") end
 		if kiting then return end
@@ -323,8 +323,13 @@ end
 function Cycle.ground(owner, hero, state, store)
 	state.breath_window = true
 	Cycle.reserve(hero, state)
-	if state.pending_ground or hero.pos == hero.dragon.pos or hero.nav_rally.new or
+	if state.pending_ground or hero.pos == hero.dragon.pos or hero.mount_ts or
 		animation_busy(hero, "walk_2_out") then return end
+	if state.mark_kite or not hero.nav_rally.new then
+		local kiting = Kite.update(owner, hero, state, store, Cycle, true)
+		if kiting and kiting ~= "done" then return end
+	end
+	if hero.nav_rally.new then return end
 	if not state.rotation and store.tick_ts < (state.next_ground_check or 0) then return end
 	if Rotation.update(owner, hero, state, store, true, Cycle) then
 		state.rotation = nil

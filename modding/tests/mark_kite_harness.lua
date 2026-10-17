@@ -39,7 +39,7 @@ return function(M, hero, dragon, store, tick, enemies, events, feeds, step, move
 	assert((hero.pos.x - start.x)^2 + (hero.pos.y - start.y)^2 > 64, "human stayed in melee")
 	assert(math.abs(dragon.pos.x - anchor.x) < 0.001 and math.abs(dragon.pos.y - anchor.y) < 0.001,
 		"human walk dragged the dragon away from its firing position")
-	if TEST_KITE_STUN then assert((state.completed.skill_b or 0) > stuns, "ready native grenade did not precede withdrawal") end
+	if TEST_KITE_STUN then assert((state.completed.skill_b or 0) == stuns, "grenade delayed immediate melee withdrawal") end
 	assert(not hero.soldier.target_id and hero.health.hp == hero.health.hp_max)
 	assert(hero.transfer.min_distance == math.huge and dragon.follow_distance == math.huge)
 	print(string.format("PASS: %d Hz native marks ignore DPS gate; melee releases, %d balls while human walks, stun=%s",

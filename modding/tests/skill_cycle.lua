@@ -264,6 +264,11 @@ assert(not M.enabled and hero.transfer.min_distance == 160 and not state.route)
 print("PASS: deferred relocation, mode switch, complete restoration on disable")
 
 -- Exercise recovery without resuming the already completed coroutine scenario.
+-- Preserve the committed-wait opt-out; active contact dodging is covered by
+-- the native kiting scenarios instead of this paused-coroutine fixture.
+local kite_config = require("mods.illiana_patrol.config")
+local saved_kiting = kite_config.mark_kiting
+kite_config.mark_kiting = false
 M.enabled, M.mode = true, "skills"
 hero.pos = { x = 300, y = 30 }
 hero.nav_rally.new = false
@@ -298,3 +303,4 @@ M:before_tick(store)
 restored()
 assert(not state.route, "level end retained patrol state")
 print("PASS: committed wait, explicit F7 cancellation, pause, death and level-end restoration")
+kite_config.mark_kiting = saved_kiting

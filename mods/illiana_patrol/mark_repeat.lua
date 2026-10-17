@@ -7,11 +7,30 @@ local function eligible(owner, hero, state, store)
 	return config.mark_repeat_enabled and owner.enabled and owner.compatible and owner.store == store and
 		not store.paused and not store.game_outcome and not owner.cinematic and not hero.health.dead and
 		not hero.pending_removal and hero.dragon and hero.pos ~= hero.dragon.pos and
-		not state.pending_ground and
-		not state.pending_anchor and not state.request_job and not state.rest_job and not state.recovering and
-		not state.escape and (not hero.nav_rally.new or
-			state.mark_kite and hero.nav_rally.pos == state.mark_kite.target) and
 		not hero.mount_ts and hero.can_transfer ~= false
+end
+
+function Repeat.install(owner)
+	local utils = package.loaded.utils
+	if not utils or not utils.animation_finished or utils._illiana_repeat_hook then return end
+	local finished = utils.animation_finished
+	utils.animation_finished = function(entity, ...)
+		local result = finished(entity, ...)
+		-- A human ground walk can clear chase earlier in this same script tick.
+		-- Reassert only an already-confirmed shot's pulse at the native tail check.
+		if running and not result and entity.template_name == "decal_illiana_dragon" then
+			local hero = owner.store and owner.store.entities[entity.id_illiana]
+			local state = hero and owner.states[hero]
+			local shot = state and state.mark_shot
+			local attack, sprite = entity.ranged.attacks[2], entity.render.sprites[1]
+			if shot and shot.pulsed and eligible(owner, hero, state, owner.store) and
+				sprite.name == attack.animation and sprite.ts == shot.cast_ts and attack.ts == shot.cooldown_ts then
+				entity.chase = true
+			end
+		end
+		return result
+	end
+	utils._illiana_repeat_hook = true
 end
 
 local function pulse(owner, hero, state, store)

@@ -13,6 +13,8 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		local durations = clips[entity == dragon and "hero_illiana_dragonDef" or sprite.prefix or "hero_illianaDef"]
 		return store.tick_ts - (sprite.ts or 0) >= (durations and durations[sprite.name] or 0.4)
 	end
+	U._illiana_repeat_hook = nil
+	Repeat.install(M)
 	local templates = {
 		bullet_illiana_skill_a = { bullet = { damage_min = 75, damage_max = 105, damage_type = DAMAGE_TRUE,
 			fixed_speed = 360 }, max_bounces = 2, bounce_range = 75 },
@@ -51,6 +53,14 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		M.states[hero].input_command = { mode = mode, target = target }
 	end
 	M.mode = "patrol"
+	if TEST_MANUAL_MARK then
+		return dofile("modding/tests/manual_mark_harness.lua")(M, hero, dragon, store, tick, enemies,
+			events, feeds, step, move, templates)
+	end
+	if TEST_MANUAL_KITE then
+		return dofile("modding/tests/manual_kite_harness.lua")(M, hero, dragon, store, tick, enemies,
+			events, feeds, step, move, templates)
+	end
 	if TEST_MARK_KITE then
 		return dofile("modding/tests/mark_kite_harness.lua")(M, hero, dragon, store, tick, enemies,
 			events, feeds, step, move, templates)

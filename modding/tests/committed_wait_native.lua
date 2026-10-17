@@ -1,6 +1,7 @@
 TEST_SIMULATION_FPS = 60
 -- Keep the legacy wait-through-contact behavior covered through its opt-out.
 -- Automatic melee retreat is exercised separately with the safety option on.
+require("mods.illiana_patrol.config").mark_kiting = false
 if not TEST_COMMITTED_STUN then require("mods.illiana_patrol.config").landing_melee_safety = false end
 TEST_EXPECT_STUN = TEST_COMMITTED_STUN or false
 local started, restored, released, resumed = nil, false, false, false

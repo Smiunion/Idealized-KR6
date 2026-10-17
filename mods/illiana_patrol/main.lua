@@ -24,7 +24,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.17.0"
+	version = "1.18.0"
 }
 
 local function copy(pos)
@@ -38,6 +38,7 @@ end
 function M:stop(hero, state)
 	Kite.clear(hero, state)
 	state.next_kite_check = nil
+	state.kite_hp, state.kite_last_hit, state.kite_hit_until = nil, nil, nil
 	Cycle.release(state)
 	state.melee_retreat, state.next_melee_check = nil, nil
 	state.mark_shot, state.mark_seen_ts = nil, nil
@@ -168,6 +169,7 @@ end
 
 function M:request(hero, state, anchor)
 	Kite.clear(hero, state)
+	state.kite_hit_until = nil
 	if Escape.active(hero) then return Escape.request(self, hero, state, anchor, "flight") end
 	anchor = copy(anchor)
 	state.rotation, state.mark_open, state.breath_open, state.stun_open = nil, nil, nil, nil
@@ -242,6 +244,7 @@ function M:before_tick(store)
 				state = {}
 				self.states[hero] = state
 			end
+			Kite.observe(hero, state, store.tick_ts)
 			if state.cinematic then
 				state.cinematic = nil
 				if state.cinematic_ground and not hero.health.dead then
@@ -328,6 +331,11 @@ function M:before_tick(store)
 					self.status = state.rest_job and "Finding a safe healing area near map exits" or
 						(state.request_job and "Planning new patrol center" or "New patrol point queued - finishing current skill")
 				end
+			elseif hero.dragon and not hero.health.dead and not hero.nav_rally.new then
+				if Kite.update(self, hero, state, store, Cycle, true) == "done" then
+					Cycle.release(state)
+					state.breath_window, state.mark_open = nil, nil
+				end
 			end
 		end
 	end
@@ -367,6 +375,8 @@ function M:install_hooks()
 	Input.install(self)
 	Rider.install(self)
 	Bolin.install(self)
+	Kite.install(self)
+	Repeat.install(self)
 	local systems, utils = package.loaded.systems, package.loaded.utils
 	if not systems or not utils or not systems.main_script then return end
 	self.paths = require("path_db")
