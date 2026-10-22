@@ -118,19 +118,29 @@ local hero_template, dragon_template = table.deepclone(hero), table.deepclone(dr
 hero.dragon = dragon
 store.entities = { hero, dragon }
 local M = require("mods.illiana_patrol.main")
-package.loaded.systems = { main_script = { on_update = function() end, on_queue = function() end } }
+local script_step
+package.loaded.systems = { main_script = {
+	on_update = function() if script_step then script_step() end end, on_queue = function() end
+} }
 M:install_hooks()
 local hc, dc = coroutine.create(scripts.hero_illiana.update), coroutine.create(scripts.decal_illiana_dragon.update)
 local function resume(co, entity)
 	local ok, err = coroutine.resume(co, entity, store, {})
 	assert(ok, debug.traceback(co, tostring(err)))
 end
+script_step = function()
+	resume(hc, hero)
+	resume(dc, dragon)
+end
 local function tick(count, verify)
 	for i = 1, count do
 		store.tick_ts = store.tick_ts + store.tick_length
-		M:before_tick(store)
-		resume(hc, hero)
-		resume(dc, dragon)
+		if TEST_USE_SYSTEM_HOOK then
+			package.loaded.systems.main_script:on_update(store.tick_length, store.tick_ts, store)
+		else
+			M:before_tick(store)
+			script_step()
+		end
 		if verify then
 			if TEST_ASSERT_CURVE then assert(M.states[hero].route.closed, "curve fell back to road unexpectedly") end
 			assert(hero.pos == dragon.pos, "rider detached")

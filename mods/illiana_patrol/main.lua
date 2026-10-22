@@ -26,7 +26,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.21.0"
+	version = "1.22.0"
 }
 
 local function copy(pos)
@@ -38,6 +38,7 @@ local function mounted(hero)
 end
 
 function M:stop(hero, state)
+	Rider.clear(hero, state)
 	Kite.clear(hero, state)
 	Drop.clear(hero, state)
 	state.next_kite_check = nil
@@ -372,6 +373,7 @@ function M:before_tick(store)
 end
 
 function M:after_tick(store)
+	Rider.after_tick()
 	Repeat.after_tick(store)
 end
 
@@ -420,6 +422,7 @@ function M:install_hooks()
 				Bolin.record(M, entity, store)
 				Cycle.record_projectile(M, entity, store)
 				Repeat.record(M, entity, store)
+				Rider.record(M, entity, store)
 			end
 			return result
 		end
@@ -430,6 +433,7 @@ function M:install_hooks()
 		systems.main_script.on_update = function(system, dt, ts, store)
 			M:before_tick(store)
 			Repeat.before_tick(M, store)
+			Rider.before_tick(M, store)
 			local result = original(system, dt, ts, store)
 			M:after_tick(store)
 			return result

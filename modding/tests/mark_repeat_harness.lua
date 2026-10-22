@@ -54,6 +54,9 @@ function TEST_SKILL_SCENARIO(M, hero, dragon, store, tick, enemies)
 		M.states[hero].input_command = { mode = mode, target = target }
 	end
 	M.mode = "patrol"
+	if TEST_HOVER_MARK then
+		return dofile("modding/tests/hover_mark_harness.lua")(M, hero, dragon, store, tick, enemies, events, step, move)
+	end
 	if TEST_V_ONLY then
 		return dofile("modding/tests/v_only_harness.lua")(M, hero, dragon, store, tick, enemies,
 			events, feeds, step, move, templates)

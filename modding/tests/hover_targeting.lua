@@ -1,4 +1,7 @@
 local H = dofile("modding/tests/bolin_harness.lua")
+-- Keep this range/animation baseline at native recovery; production cancellation
+-- and command handoff are exercised by hover_tail_* with the full riding loop.
+require("mods.illiana_patrol.config").hover_attack_cancel = false
 -- Keep the shipped selector and ellipse/prediction checks, including immunity
 -- and foremost-path ordering. Only the spatial index is absent in this harness.
 H.U.find_foremost_enemy = assert(loadfile("modding/originals/all/utils.lua"))().find_foremost_enemy

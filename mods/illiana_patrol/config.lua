@@ -8,6 +8,7 @@ return {
 	curve_sample_step = 5,
 	air_boundary_margin = 12,
 	flight_style = "hover",
+	hover_attack_cancel = true,
 	patrol_radius = 130,
 	road_width_samples = 9,
 	road_width_fraction = 0.9,
