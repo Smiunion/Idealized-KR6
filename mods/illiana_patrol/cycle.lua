@@ -29,7 +29,7 @@ local function animation_busy(entity, name)
 		utils.animation_finished and not utils.animation_finished(entity, 1)
 end
 
-function Cycle.busy(hero)
+function Cycle.dragon_busy(hero)
 	local dragon = hero.dragon
 	if not dragon then return false end
 	if hero.cast_ult or dragon.cast_ult or dragon.ult_path or dragon.treat or
@@ -40,9 +40,15 @@ function Cycle.busy(hero)
 	-- coroutine. It clears the sprite to idle before checking bite in the same
 	-- resume; issuing a rally in that tail can collide with the bite startup.
 	if sprite and skills.skill_a and skills.skill_a.animation and sprite.name == skills.skill_a.animation then return true end
+	return false
+end
+
+function Cycle.busy(hero)
+	if not hero.dragon then return false end
+	if Cycle.dragon_busy(hero) then return true end
+	local skills = attacks(hero)
 	return animation_busy(hero, skills.skill_b and skills.skill_b.animation) or
-		animation_busy(hero, skills.ultimate and skills.ultimate.animation) or
-		animation_busy(dragon, skills.skill_a and skills.skill_a.animation)
+		animation_busy(hero, skills.ultimate and skills.ultimate.animation)
 end
 
 function Cycle.record_projectile(owner, entity, store)

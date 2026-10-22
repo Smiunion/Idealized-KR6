@@ -78,9 +78,14 @@ end
 local function pickup(owner, hero, state, now)
 	state.mark_open, state.stun_open = nil, nil
 	Cycle.reserve(hero, state)
-	if Cycle.busy(hero) then return end
+	-- Human landing and stun waits accept a native rally interrupt. Only the
+	-- dragon's active cast must finish, including the last mark's cancellation.
+	if Cycle.dragon_busy(hero) then return end
 	Drop.clear(hero, state)
-	owner:begin(hero, state, state.anchor, state.route:copy())
+	if not owner:begin(hero, state, state.anchor, state.route:copy()) then return end
+	-- Track pickup through the actual remount. A native landing/ground coroutine
+	-- may consume the first rally before starting the dragon's chase.
+	state.relocation_target = copy(state.route.hover_pos or state.route:sample(state.route:project(state.anchor)))
 	state.next_cycle_check = now + config.skill_check_interval
 	owner.status = "No native mark targets - picking up Illiana"
 end
@@ -116,14 +121,16 @@ function Drop.update(owner, hero, state, store)
 		hero.nav_rally.pos, hero.nav_rally.center, hero.nav_rally.new = state.target, copy(state.target), true
 		dragon.ride_to, dragon.carry_to = state.target, state.target
 	end
-	state.breath_window, state.mark_open, state.breath_open, state.stun_open = true, drop.placed, nil, nil
+	-- Recheck while still descending, before opening ground skills or waiting
+	-- for the landing animation. An empty window must not start another stun.
+	if not Mark.ready(owner, hero, state, store) then drop.finishing = true end
+	state.breath_window, state.mark_open, state.breath_open, state.stun_open = true, drop.placed and not drop.finishing, nil, nil
 	Cycle.reserve(hero, state)
+	if drop.finishing then pickup(owner, hero, state, now); return end
 	if not drop.placed or hero.pos == dragon.pos or hero.mount_ts then return end
 	local sprite = hero.render.sprites[1]
 	if sprite.name == "walk_2_out" and not package.loaded.utils.animation_finished(hero, 1) then return end
 	state.phase = "mark_ground"
-	if not Mark.ready(owner, hero, state, store) then drop.finishing = true end
-	if drop.finishing then pickup(owner, hero, state, now); return end
 	local kiting = Kite.update(owner, hero, state, store, Cycle, true)
 	if state.mark_kite then drop.moving, state.mark_kite.continuous = true, true end
 	-- The human's original stun picker owns cooldowns, target count and throw
