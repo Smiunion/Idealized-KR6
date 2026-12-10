@@ -1,9 +1,12 @@
 package.path = "./?.lua;modding/scratch/runtime/lib/?.lua;" .. package.path
 local function check(game_version, supported)
+	package.loaded["mods.idealized_kr6.main"] = nil
 	package.loaded["mods.illiana_patrol.main"] = nil
+	custom_script = nil
 	version = { string_short = game_version }
 	love = { draw = function() end }
-	local M = require("mods.illiana_patrol.main")
+	local M = require("mods.idealized_kr6.main")
+	assert(M == custom_script and M == require("mods.illiana_patrol.main"), "launch names must resolve to the same plugin")
 	local installed = false
 	M.install_hooks = function() installed = true end
 	M:init()

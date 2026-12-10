@@ -71,5 +71,5 @@
 ## 使用
 
 1. 将插件包里的 `mods` 文件夹放入游戏目录, 与 `Kingdom Rush Genesis.exe` 同级.
-2. 在 Steam 游戏属性的启动选项中加入 `-custom_script mods.illiana_patrol.main`.
+2. 在 Steam 游戏属性的启动选项中加入 `-custom_script mods.idealized_kr6.main`.
 3. 正常启动游戏, 带上对应英雄即可,适配英雄集结和经典模式

@@ -22,6 +22,7 @@ def main() -> None:
     files = [ROOT / name for name in ("README.md", "LICENSE", "CHANGELOG.md")]
     files += sorted((ROOT / "mods/illiana_patrol").glob("*.lua"))
     files.append(ROOT / "mods/illiana_patrol/README.md")
+    files.append(ROOT / "mods/idealized_kr6/main.lua")
     # Include just the four illustrations used by the release README.
     files += [ROOT / "images" / f"{hero}.png" for hero in ("illiana", "bolin", "osnir", "faustus")]
     entries = {}

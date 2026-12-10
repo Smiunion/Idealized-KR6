@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.28.1
+
+- Steam 启动入口更名为 `-custom_script mods.idealized_kr6.main`. 原有启动参数继续兼容.
+
 ## 1.28.0
 
 - 插件更名为 Idealized KR6 (理想化KR6).

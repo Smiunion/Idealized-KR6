@@ -31,7 +31,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.28.0"
+	version = "1.28.1"
 }
 
 local function copy(pos)
