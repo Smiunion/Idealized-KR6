@@ -27,7 +27,7 @@ function Work.step(owner, store, job)
 	if clock() >= job.deadline then return false end
 	local ok, result = coroutine.resume(job.co)
 	if not ok then
-		print("[Illiana Patrol] Planning failed: " .. tostring(result))
+		print("[Idealized KR6] Planning failed: " .. tostring(result))
 		return true, nil
 	end
 	return coroutine.status(job.co) == "dead", result

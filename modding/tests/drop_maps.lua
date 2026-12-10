@@ -4,8 +4,19 @@ require("klua.table")
 local Level = dofile("modding/tests/real_level.lua")
 local Drop = require("mods.illiana_patrol.drop")
 local Road = require("mods.illiana_patrol.road")
-for _, number in ipairs({ 14, 15 }) do
-	local paths = Level.load(number)
+assert(loadfile("modding/scratch/runtime/version.lua"))()
+local maps = { { 14 }, { 15 } }
+if version.string_short == "2.00.022" or version.string_short == "3.00.014" then
+	for _, entry in ipairs({ { 19 }, { 20 }, { 21 }, { 21, "grid_wave6" }, { 21, "grid_wave_boss" } }) do
+		maps[#maps + 1] = entry
+	end
+end
+if version.string_short == "3.00.014" then
+	for level = 22, 24 do maps[#maps + 1] = { level } end
+end
+for _, entry in ipairs(maps) do
+	local number, grid_name = entry[1], entry[2]
+	local paths = Level.load(number, grid_name)
 	local owner = { paths = paths }
 	local hero = { nav_grid = { valid_terrains = TERRAIN_LAND }, dragon = { pos = {} } }
 	local checked = 0
@@ -27,5 +38,5 @@ for _, number in ipairs({ 14, 15 }) do
 		end
 	end
 	assert(checked > 12, "too few real-map ground projections")
-	print(string.format("PASS: level %d, %d nearby legal human placements without dragon movement or enemy scoring", number, checked))
+	print(string.format("PASS: level %d/%s, %d nearby legal human placements without dragon movement or enemy scoring", number, grid_name or "grid", checked))
 end

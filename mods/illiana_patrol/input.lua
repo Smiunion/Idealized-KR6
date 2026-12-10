@@ -14,17 +14,18 @@ end
 
 function Input.keypressed(owner, key, isrepeat)
 	if key == "escape" then Input.clear(owner) end
-	if key ~= config.ground_command_key then return false end
+	local osnir = key == config.osnir_hold_command_key
+	if key ~= config.ground_command_key and not osnir then return false end
 	if isrepeat then return true end
 	Input.clear(owner)
-	if not owner.enabled then return true end
+	if osnir and not owner.osnir_enabled or not osnir and not owner.enabled then return true end
 	local gui = package.loaded.game_gui
 	if not available(gui) or not gui.window or not gui.c_select_hero then return true end
 	for _, name in ipairs({ "hero_portraits_view", "stage_hero_portraits_view" }) do
 		local view = gui.window:ci(name)
 		for _, portrait in ipairs(view and not view.hidden and view.children or {}) do
 			local hero = portrait.hero_entity
-			if hero and hero.template_name == "hero_illiana" and not hero.pending_removal and
+			if hero and hero.template_name == (osnir and "hero_osnir" or "hero_illiana") and not hero.pending_removal and
 				hero.ui and hero.ui.can_select and not (hero.health and hero.health.dead) and
 				gui.q_is_hero_active({}, portrait.hero_idx) then
 				gui.c_select_hero({ hero_id = hero.id }, portrait.hero_idx)
@@ -75,12 +76,14 @@ function Input.install(owner)
 		local hero = gui.selected_entity
 		local state = hero and owner.states[hero]
 		local tracked = owner.enabled and state and hero.template_name == "hero_illiana"
+		local osnir = owner.osnir_enabled and hero and hero.template_name == "hero_osnir"
 		local selection = owner.ground_selection
 		local ground = selection and selection.hero == hero and selection.store == gui.game.store
-		local previous = tracked and hero.nav_rally.pos
+		local previous = (tracked or osnir) and hero.nav_rally.pos
 		local result = original_set(ctx, ...)
-		if tracked and hero.nav_rally.new and hero.nav_rally.pos ~= previous then
-			state.input_command = { target = hero.nav_rally.pos, mode = ground and "ground" or "flight" }
+		if (tracked or osnir) and hero.nav_rally.new and hero.nav_rally.pos ~= previous then
+			if osnir then require("mods.illiana_patrol.osnir").set_hold(owner, hero, ground == true)
+			else state.input_command = { target = hero.nav_rally.pos, mode = ground and "ground" or "flight" } end
 			Input.clear(owner)
 		end
 		return result

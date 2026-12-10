@@ -49,6 +49,12 @@ for i = 1, TEST_ENEMY_COUNT or 3 do
 		unit = { hit_offset = { x = 0, y = 10 } }, motion = { speed = { x = 0, y = 0 } } }
 	enemies[#enemies + 1], store.entities[enemy.id] = enemy, enemy
 end
+-- The default scenario explicitly makes marking unavailable. Native breath
+-- now stops at path boundaries, which can leave the dragon inside mark range;
+-- the previous fixture depended on it flying beyond those targets.
+if not TEST_SKILL_SCENARIO then
+	dragon.ranged.attacks[2].min_targets = #enemies + 1
+end
 function GR:cell_type() return TERRAIN_LAND end
 function paths:get_visible_start_node() return 1 end
 function paths:predict_enemy_node_advance() return 0 end

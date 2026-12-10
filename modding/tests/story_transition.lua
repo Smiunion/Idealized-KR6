@@ -149,7 +149,8 @@ assert(not next(M.bolin_states) and bolin.nav_rally.pos == bolin_target and not 
 Bolin.record(M, { template_name = "bullet_bolin", bullet = { source_id = bolin.id } }, store)
 assert(not bolin.nav_rally.new, "cinematic native projectile triggered a step")
 
-local phase2 = assert(loadfile("modding/scratch/runtime/maps/level18_fase_2_grid.lua"))()
+local phase2 = terrain.grids and assert(terrain.grids.level18_fase_2) or
+	assert(loadfile("modding/scratch/runtime/maps/level18_fase_2_grid.lua"))()
 grid.grid, grid.ox, grid.oy = phase2.grid, phase2.ox or 0, phase2.oy or 0
 phase({ 1, 4, 5, 8, 9, 10, 13, 14, 15, 16, 17, 20, 21, 22 })
 assert(Flight.revision(M, store) ~= old_revision, "phase 2 terrain/path revision was unchanged")

@@ -17,20 +17,22 @@ def main() -> None:
     args = parser.parse_args()
     source = (ROOT / "mods/illiana_patrol/main.lua").read_text(encoding="utf-8")
     version = re.search(r'version = "([0-9]+\.[0-9]+\.[0-9]+)"', source).group(1)
-    if not (ROOT / "README.md").read_text(encoding="utf-8").startswith("# Best Illiana and Bolin"):
-        parser.error("Build releases from the standalone Best-Illiana-and-Bolin repository")
+    if not (ROOT / "README.md").read_text(encoding="utf-8").startswith("# Idealized KR6"):
+        parser.error("Build releases from the standalone Idealized KR6 repository")
     files = [ROOT / name for name in ("README.md", "LICENSE", "CHANGELOG.md")]
     files += sorted((ROOT / "mods/illiana_patrol").glob("*.lua"))
     files.append(ROOT / "mods/illiana_patrol/README.md")
-    # Explicit allowlist: game assets, binaries, test fixtures and launchers never enter the archive.
+    # Include just the four illustrations used by the release README.
+    files += [ROOT / "images" / f"{hero}.png" for hero in ("illiana", "bolin", "osnir", "faustus")]
     entries = {}
     for path in files:
         data = path.read_bytes()
-        data.decode("utf-8", errors="strict")
+        if path.suffix != ".png":
+            data = data.decode("utf-8", errors="strict").replace("\r\n", "\n").encode("utf-8")
         entries[path.relative_to(ROOT).as_posix()] = data
     destination = args.output_dir.resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    output = destination / f"Best-Illiana-and-Bolin-v{version}.zip"
+    output = destination / f"Idealized-KR6-v{version}.zip"
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name, data in sorted(entries.items()):
             info = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))

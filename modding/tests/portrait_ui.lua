@@ -12,6 +12,7 @@ local owner = { store = { tick_ts = 0 }, enabled = true, compatible = true, boli
 local state = {}
 owner.states = { [hero] = state }
 local toggles, loads, draws, markers = 0, 0, {}, 0
+local cooldowns={}
 function owner:keypressed(key, repeated)
 	if key == config.bolin_mode_key then
 		if not repeated then self.bolin_rapid_only = not self.bolin_rapid_only end
@@ -52,6 +53,7 @@ end
 function Artwork.draw(g, button) g.draw(button) end
 function Artwork.cooldown(g, pair, bounds, active, progress)
 	assert(progress >= 0 and progress <= 1)
+	cooldowns[pair.on.name]={active=active,progress=progress}
 	g.draw(pair[active and "on" or "off"])
 end
 local function check(view)
@@ -208,3 +210,98 @@ state.escape, state.manual_ground = nil, true
 hero.health = { dead = true }
 assert(not UI.ground_active(owner, hero), "dead hero retained active ground indication")
 print("PASS: per-hero V status, real cooldowns, read-only mark/breath icons, F6 marker, no text/tooltips, 24 four-hero orders x 4 scales plus story hero")
+
+-- Three independent controllers in a four-hero roster plus a story portrait.
+owner.ui_images, owner.ui_asset_error = nil, nil
+Artwork.load = load_artwork
+width, height, scale, offset = 1280, 720, 1, 0
+local osnir = portrait({ template_name = "hero_osnir", hero = { skills = { skill_a = { level = 3 } } }, health = { dead = false } }, 3)
+assert(data.data_upgrades.hero_osnir.skill_a.img == "hero_osnir_skill_icon_02")
+owner.osnir_enabled = true
+function owner:toggle_osnir() self.osnir_enabled = not self.osnir_enabled end
+gui.window = { ci = function() return group end }
+local members = { illiana, bolin, osnir, portrait({ template_name = "hero_gerald" }, 4) }
+local checked = 0
+local function permute_osnir(index)
+	if index <= #members then
+		for j = index, #members do
+			members[index], members[j] = members[j], members[index]
+			permute_osnir(index + 1)
+			members[index], members[j] = members[j], members[index]
+		end
+		return
+	end
+	for _, zoom in ipairs({ 0.5, 1, 1.5, 2 }) do
+		scale, width, height = zoom, 1280 * zoom, 720 * zoom
+		group.children = {}
+		for slot, view in ipairs(members) do view.slot = slot; group.children[slot] = view end
+		group.children[5] = dinas
+		local o, a, b = check(osnir), check(illiana), check(bolin)
+		assert(o.x + o.width < a.x or a.x + a.width < o.x)
+		assert(o.x + o.width < b.x or b.x + b.width < o.x)
+		owner.osnir_enabled = true
+		UI.draw(owner)
+		assert(draws[#draws] == "osnir-on.png")
+		assert(cooldowns["osnir-on.png"].progress==1)
+		owner.osnir_states={[osnir.hero_entity]={hold=true}}
+		UI.draw(owner)
+		assert(draws[#draws]=="osnir-on.png" and cooldowns["osnir-on.png"].progress==0,"B hold darkened artwork or kept its frame lit")
+		owner.osnir_states={}
+		local old = owner.bolin_enabled
+		assert(UI.mousepressed(owner, o.x + 2, o.y + 2, 1))
+		assert(UI.mousereleased(owner, 1) and not owner.osnir_enabled and owner.bolin_enabled == old)
+		UI.draw(owner)
+		assert(draws[#draws] == "osnir-off.png")
+		assert(UI.mousepressed(owner, o.x + 2, o.y + 2, 2) and not owner.osnir_enabled)
+		assert(UI.mousereleased(owner, 2))
+		checked = checked + 1
+	end
+end
+permute_osnir(1)
+print("PASS: Osnir native skill icon, independent click toggle, no labels/tooltips, " .. checked .. " four-hero layouts with story portrait")
+
+-- Four independent controllers, including unlearned rage, plus a story portrait.
+if data.data_upgrades.hero_faustus then
+	assert(data.data_upgrades.hero_faustus.skill_c.img == "hero_faustus_skill_icon_03")
+	local faustus = portrait({ template_name = "hero_faustus", hero = { skills = { skill_c = { level = 0 } } } }, 4)
+	owner.enabled, owner.compatible, owner.faustus_enabled = true, true, true
+	owner.bolin_enabled, owner.osnir_enabled = true, true
+	owner.ui_images = nil
+	function owner:toggle_faustus() self.faustus_enabled = not self.faustus_enabled end
+	local members = { illiana, bolin, osnir, faustus }
+	local checked = 0
+	local function permute_faustus(index)
+		if index <= #members then
+			for j = index, #members do
+				members[index], members[j] = members[j], members[index]
+				permute_faustus(index + 1)
+				members[index], members[j] = members[j], members[index]
+			end
+			return
+		end
+		for _, zoom in ipairs({ 0.5, 1, 1.5, 2 }) do
+			scale, width, height = zoom, 1280 * zoom, 720 * zoom
+			group.children = {}
+			for slot, view in ipairs(members) do view.slot = slot; group.children[slot] = view end
+			group.children[5] = dinas
+			local f = check(faustus)
+			for _, view in ipairs({ illiana, bolin, osnir }) do
+				local b = check(view)
+				assert(f.x + f.width < b.x or b.x + b.width < f.x, "Faustus hit area overlaps another controller")
+			end
+			owner.faustus_enabled = true
+			UI.draw(owner)
+			assert(draws[#draws] == "faustus-on.png", "unlearned rage dimmed enabled automation")
+			assert(UI.mousepressed(owner, f.x + 2, f.y + 2, 1))
+			assert(UI.mousereleased(owner, 1) and not owner.faustus_enabled)
+			assert(owner.bolin_enabled and owner.osnir_enabled, "Faustus changed another controller")
+			UI.draw(owner)
+			assert(draws[#draws] == "faustus-off.png")
+			assert(UI.mousepressed(owner, f.x + 2, f.y + 2, 2) and not owner.faustus_enabled)
+			assert(UI.mousereleased(owner, 2))
+			checked = checked + 1
+		end
+	end
+	permute_faustus(1)
+	print("PASS: Faustus rage native icon, independent toggle before learning rage, " .. checked .. " four-controller layouts with story portrait")
+else print("SKIP: this installed build has no Faustus upgrade data") end

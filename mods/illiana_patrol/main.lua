@@ -2,6 +2,8 @@ local config = require("mods.illiana_patrol.config")
 local Cycle = require("mods.illiana_patrol.cycle")
 local Flight = require("mods.illiana_patrol.flight")
 local Bolin = require("mods.illiana_patrol.bolin")
+local Faustus = require("mods.illiana_patrol.faustus")
+local Osnir = require("mods.illiana_patrol.osnir")
 local Work = require("mods.illiana_patrol.work")
 local Input = require("mods.illiana_patrol.input")
 local Ground = require("mods.illiana_patrol.ground")
@@ -18,6 +20,9 @@ local M = {
 	compatible = true,
 	enabled = config.enabled,
 	bolin_enabled = config.bolin_enabled,
+	osnir_enabled = config.osnir_enabled,
+	faustus_enabled = config.faustus_enabled,
+	osnir_states = setmetatable({}, { __mode = "k" }),
 	bolin_rapid_only = config.bolin_rapid_only,
 	bolin_states = setmetatable({}, { __mode = "k" }),
 	bolin_status = "Bolin: waiting for a basic shot",
@@ -26,7 +31,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.22.1"
+	version = "1.28.0"
 }
 
 local function copy(pos)
@@ -222,24 +227,29 @@ end
 
 function M:before_tick(store)
 	if self.store ~= store then
+		Faustus.clear()
 		Input.clear(self)
 		for hero, state in pairs(self.states) do self:stop(hero, state) end
 		self.states = setmetatable({}, { __mode = "k" })
 		self.defense_cache = nil
 		Bolin.clear(self)
+		Osnir.clear(self)
 	end
 	self.store = store
 	Work.begin(self, store)
 	if store.game_outcome then
+		Faustus.clear()
 		Input.clear(self)
 		for hero, state in pairs(self.states) do self:stop(hero, state) end
 		Bolin.clear(self)
+		Osnir.clear(self)
 		return
 	end
 	if store.paused then Input.clear(self); return end
 	local gui = package.loaded.game_gui
 	self.cinematic = gui and GUI_MODE_CINEMATIC_LOCK ~= nil and gui.mode == GUI_MODE_CINEMATIC_LOCK
 	if self.cinematic then
+		Faustus.clear()
 		Input.clear(self)
 		self.defense_cache = nil
 		for hero, state in pairs(self.states) do
@@ -253,9 +263,11 @@ function M:before_tick(store)
 			end
 		end
 		Bolin.clear(self)
+		Osnir.clear(self)
 		return
 	end
 	Bolin.update(self, store)
+	Osnir.update(self, store)
 	if not self.enabled then return end
 	for _, hero in self.entities:filter_iter(store.entities, "hero", "nav_rally") do
 		if hero.template_name == "hero_illiana" and hero.transfer and not hero.pending_removal then
@@ -407,6 +419,8 @@ function M:install_hooks()
 	Input.install(self)
 	Rider.install(self)
 	Bolin.install(self)
+	Osnir.install(self)
+	Faustus.install(self)
 	Kite.install(self)
 	Repeat.install(self)
 	Drop.install(self)
@@ -419,6 +433,7 @@ function M:install_hooks()
 		systems.main_script.on_queue = function(system, entity, store, insertion)
 			local result = original(system, entity, store, insertion)
 			if insertion then
+				Faustus.record(M, entity, store)
 				Bolin.record(M, entity, store)
 				Cycle.record_projectile(M, entity, store)
 				Repeat.record(M, entity, store)
@@ -483,19 +498,43 @@ function M:draw_status()
 	UI.draw(self)
 end
 
+function M:toggle_faustus()
+	if not self.compatible then return end
+	self.faustus_enabled = not self.faustus_enabled
+	Faustus.clear()
+end
+
+function M:toggle_osnir()
+	if not self.compatible then return end
+	self.osnir_enabled = not self.osnir_enabled
+	Osnir.clear(self)
+end
+
 function M:toggle_bolin()
 	if not self.compatible then return end
 	self.bolin_enabled = not self.bolin_enabled
 	Bolin.clear(self)
-	print("[Illiana Patrol] " .. self.bolin_status)
+	print("[Idealized KR6] " .. self.bolin_status)
 end
 
+local supported_versions = {
+	["1.01.008"] = true,
+	["1.02.004"] = true,
+	["2.00.022"] = true,
+	["3.00.014"] = true,
+}
+
 function M:init()
-	self.compatible = not version or version.string_short == "1.01.008"
+	require("mods.illiana_patrol.osnir_audio").start_log(self.version)
+	self.compatible = not version or supported_versions[version.string_short] == true
 	if not self.compatible then
 		self.enabled = false
 		self.bolin_enabled = false
+		self.osnir_enabled = false
+		self.faustus_enabled = false
+		Faustus.clear()
 		Bolin.clear(self)
+		Osnir.clear(self)
 		self.status = "Unverified game version - automatic controls unavailable"
 	end
 	local draw = love.draw
@@ -513,7 +552,7 @@ function M:init()
 		if mousereleased then return mousereleased(x, y, button, ...) end
 	end
 	self:install_hooks()
-	print("[Illiana Patrol] Loaded " .. self.version .. " / " .. tostring(version and version.string_short))
+	print("[Idealized KR6] Loaded " .. self.version .. " / " .. tostring(version and version.string_short))
 end
 
 custom_script = M

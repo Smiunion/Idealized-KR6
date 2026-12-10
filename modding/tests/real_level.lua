@@ -1,8 +1,8 @@
 local Level = {}
 
-function Level.load(number)
+function Level.load(number, grid_name)
 	local prefix = string.format("modding/scratch/runtime/maps/level%02d_", number)
-	local terrain = assert(loadfile(prefix .. "grid.lua"))()
+	local terrain = assert(loadfile(prefix .. (grid_name or "grid") .. ".lua"))()
 	local data = assert(loadfile(prefix .. "data.lua"))()
 	local grid = package.loaded.grid_db or {}
 	function grid:cell_type(x, y)

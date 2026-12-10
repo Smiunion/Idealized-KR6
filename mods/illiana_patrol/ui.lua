@@ -4,7 +4,9 @@ local UI = {}
 local controls = {
 	{ template = "hero_illiana", artwork = "mark", read_only = true },
 	{ template = "hero_illiana", artwork = "skills", read_only = true },
-	{ template = "hero_bolin", artwork = "bolin" }
+	{ template = "hero_bolin", artwork = "bolin" },
+	{ template = "hero_osnir", artwork = "osnir" },
+	{ template = "hero_faustus", artwork = "faustus" }
 }
 
 local function visible(view)
@@ -59,6 +61,10 @@ function UI.mousepressed(owner, x, y, button)
 		if inside(UI.bounds(owner, control.template, control.artwork), x, y) then
 			owner.ui_pressed = left and 1 or 2
 			if control.read_only then return true
+			elseif control.template == "hero_osnir" then
+				if left then owner:toggle_osnir() end
+			elseif control.template == "hero_faustus" then
+				if left then owner:toggle_faustus() end
 			elseif right then owner:keypressed(config.bolin_mode_key, false)
 			else owner:toggle_bolin() end
 			return true
@@ -106,7 +112,7 @@ local function images(owner, name)
 		local ok, images = pcall(Artwork.load, name)
 		owner.ui_images[name] = ok and images or false
 		if not ok then
-			print("[Illiana Patrol] UI artwork unavailable (" .. name .. "): " .. tostring(images))
+			print("[Idealized KR6] UI artwork unavailable (" .. name .. "): " .. tostring(images))
 			owner.ui_asset_error = true
 		end
 	end
@@ -138,8 +144,15 @@ function UI.draw(owner)
 		local bounds = UI.bounds(owner, control.template, control.artwork)
 		if bounds then
 			local available, active
-			if control.template == "hero_bolin" then
+			if control.template == "hero_faustus" then
+				available, active = owner.compatible ~= false, owner.faustus_enabled
+			elseif control.template == "hero_bolin" then
 				available, active = owner.compatible ~= false, owner.bolin_enabled
+			elseif control.template == "hero_osnir" then
+				available = owner.compatible ~= false
+				local skill = bounds.hero.hero and bounds.hero.hero.skills.skill_a
+				active = owner.osnir_enabled and skill and skill.level > 0 and
+					not (bounds.hero.health and bounds.hero.health.dead)
 			elseif control.artwork == "mark" then
 				available, active = owner.enabled, UI.mark_active(owner, bounds.hero)
 			else
@@ -154,6 +167,10 @@ function UI.draw(owner)
 				if control.template == "hero_illiana" then
 					local progress, learned = UI.progress(owner, bounds.hero, control.artwork)
 					Artwork.cooldown(g, pair, bounds, available and active and learned, progress)
+				elseif control.template == "hero_osnir" then
+					local state = owner.osnir_states and owner.osnir_states[bounds.hero]
+					local running = available and active and not (state and state.hold)
+					Artwork.cooldown(g, pair, bounds, available and active, running and 1 or 0)
 				else Artwork.draw(g, image, bounds) end
 				if control.template == "hero_bolin" and available and owner.bolin_rapid_only then
 					draw_rapid_mode(g, bounds, owner.bolin_enabled)

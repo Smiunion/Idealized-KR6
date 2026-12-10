@@ -31,7 +31,12 @@ def extract_file(target: Path, data: bytes) -> None:
 def prepare_runtime(game: Path) -> None:
     os.chdir(ROOT)
     runtime = ROOT / "modding" / "scratch" / "runtime"
-    with zipfile.ZipFile(game / "Kingdom Rush Genesis.exe") as archive:
+    # 1.02.x and 2.x store resources beside the launcher; 1.01.x embeds them in the EXE.
+    archive_path = game / "main.kra"
+    if not archive_path.is_file():
+        archive_path = game / "Kingdom Rush Genesis.exe"
+    with zipfile.ZipFile(archive_path) as archive:
+        extract_file(runtime / "version.lua", archive.read("version.lua"))
         for name in ("all/constants.lua", "all/utils.lua", "all/script_utils.lua", "all/path_db.lua",
                      "kr6/scripts_game.lua", "kr6/data/balance/balance.lua", "sequels/game_gui.lua"):
             extract_file(ROOT / "modding" / "originals" / name, archive.read(name))
@@ -43,6 +48,14 @@ def prepare_runtime(game: Path) -> None:
         extract_file(runtime / "ui" / "room_tower.lua", archive.read("_assets/kr6-desktop/images/ipad/room_tower.lua"))
         for name in ("lib/klove/animation_db.lua", "kr6/data/exoskeletons/go_hero_bolin/bolinDef.exo3"):
             extract_file(runtime / "bolin" / Path(name).name, archive.read(name))
+        name = "kr6/data/exoskeletons/go_hero_osnir/hero_osnir_unitDef.exo3"
+        if name in archive.namelist():
+            extract_file(runtime / "osnir" / "hero_osnir_unitDef.exo3", archive.read(name))
+            for member in ("all/sound_db.lua", "_assets/kr6-desktop/sounds/sounds.lua"):
+                extract_file(runtime / "osnir" / Path(member).name, archive.read(member))
+        faustus = "kr6/data/exoskeletons/go_hero_faustus/hero_faustusDef.exo3"
+        if faustus in archive.namelist():
+            extract_file(runtime / "faustus" / Path(faustus).name, archive.read(faustus))
         for stem in ("hero_illiana_dragonDef", "hero_illianaDef", "hero_illiana_walk2Def"):
             name = f"kr6/data/exoskeletons/go_hero_illiana/{stem}.exo3"
             extract_file(runtime / "illiana" / Path(name).name, archive.read(name))
@@ -50,8 +63,20 @@ def prepare_runtime(game: Path) -> None:
             for kind in ("paths", "grid", "data"):
                 name = f"level{level:02d}_{kind}.lua"
                 extract_file(runtime / "maps" / name, archive.read(f"kr6/data/levels/{name}"))
+        for level in range(19, 25):
+            if f"kr6/data/levels/level{level}_paths.lua" not in archive.namelist():
+                continue  # Older builds contain fewer side campaigns.
+            for kind in ("paths", "grid", "data"):
+                name = f"level{level}_{kind}.lua"
+                extract_file(runtime / "maps" / name, archive.read(f"kr6/data/levels/{name}"))
+        for name in ("level21_grid_wave6.lua", "level21_grid_wave_boss.lua"):
+            member = f"kr6/data/levels/{name}"
+            if member in archive.namelist():
+                extract_file(runtime / "maps" / name, archive.read(member))
         name = "level18_fase_2_grid.lua"
-        extract_file(runtime / "maps" / name, archive.read(f"kr6/data/levels/{name}"))
+        member = f"kr6/data/levels/{name}"
+        if member in archive.namelist():
+            extract_file(runtime / "maps" / name, archive.read(member))
 
 
 def run_test(game: Path, test: Path) -> int:

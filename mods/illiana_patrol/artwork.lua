@@ -1,5 +1,5 @@
 local Artwork = {}
-local icons = { skills = "hero_illiana_skill_icon_06", mark = "hero_illiana_skill_icon_01", bolin = "hero_bolin_skill_icon_04" }
+local icons = { skills = "hero_illiana_skill_icon_06", mark = "hero_illiana_skill_icon_01", bolin = "hero_bolin_skill_icon_04", osnir = "hero_osnir_skill_icon_02", faustus = "hero_faustus_skill_icon_03" }
 
 function Artwork.load(name)
 	local icon = assert(icons[name], "unknown portrait control")

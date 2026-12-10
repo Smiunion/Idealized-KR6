@@ -23,7 +23,11 @@ love = {
 	end },
 	graphics = { newImage = function(data) uploads = uploads + 1; return data end }
 }
-for _, name in ipairs({ "mark", "skills", "bolin" }) do
+local names = { "mark", "skills", "bolin", "osnir" }
+if sprites.hero_faustus_skill_icon_03 then
+	names[#names + 1] = "faustus"
+else print("SKIP: this installed build has no Faustus native atlas") end
+for _, name in ipairs(names) do
 	local pair = Artwork.load(name)
 	for _, mode in ipairs({ "on", "off" }) do
 		local button = pair[mode]
@@ -44,7 +48,7 @@ for _, name in ipairs({ "mark", "skills", "bolin" }) do
 	end
 end
 manifest:close()
-assert(reads == 3 and uploads == 12 and #draws == 12)
+assert(reads == #names and uploads == #names * 4 and #draws == #names * 4)
 assert(not pcall(Artwork.load, "unknown"))
 local native_load = love.filesystem.load
 love.filesystem.load = function() return nil, "missing native atlas" end

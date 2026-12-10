@@ -13,7 +13,10 @@ widgets.infobar_view = { show = function() end, hide = function() end }
 widgets.hero_portraits_view = { children = {} }
 widgets.stage_hero_portraits_view = { children = {} }
 function E:create_entity() return {} end
-function package.loaded.sound_db:queue() end
+local manual_voices = 0
+function package.loaded.sound_db:queue(id, options)
+	if id == "HeroOsnirTaunt" and options and options._osnir_player_move then manual_voices = manual_voices + 1 end
+end
 gui.get_pos_from_ctx = function(ctx) return ctx.x, ctx.y, ctx.x, ctx.y end
 gui.show_feedback = function(self, kind) feedback[#feedback + 1] = kind end
 gui.refresh_bar_positions = function() end
@@ -42,7 +45,7 @@ end
 for i = 1, 4 do portrait(i, false) end
 portrait(101, true)
 local illiana = hero(11, "hero_illiana")
-local companions = { illiana, hero(12, "hero_bolin"), hero(13, "hero_gerald"), hero(14, "hero_elora") }
+local companions = { illiana, hero(12, "hero_bolin"), hero(13, "hero_gerald"), hero(14, "hero_faustus") }
 for _, e in ipairs(companions) do gui:add_hero(e) end
 local denas = hero(99, "hero_stage_18_denas", true)
 gui:add_hero(denas)
@@ -167,12 +170,16 @@ local function permute(list, index)
 	order("ground")
 	permutations = permutations + 1
 end
-for _, name in ipairs({ "hero_stage_05_alleria", "hero_stage_15_lord_blackburn", "hero_stage_18_denas" }) do
+local story_heroes = {
+	"hero_stage_05_alleria", "hero_stage_15_lord_blackburn", "hero_stage_18_denas",
+	"hero_stage_22_alleria", "hero_stage_24_alleria",
+}
+for _, name in ipairs(story_heroes) do
 	denas.template_name = name
 	permute(companions, 1)
 end
 for i, e in ipairs(companions) do widgets["hero_portrait_" .. i]:set_hero_entity(e) end
-assert(permutations == 72)
+assert(permutations == 24 * #story_heroes)
 ground_select()
 local pending = state.input_command
 assert(not gui.q_can_set_hero_rally({ x = 300, y = 160 }))
@@ -225,3 +232,52 @@ for _, lock in ipairs({ "paused", "outcome", "dead", "hidden", "disabled", "cine
 	gui.mode, owner.enabled = GUI_MODE_IDLE, true
 end
 print("PASS: V respects pause, outcome, death, hidden/disabled portrait, cinematic, tutorial, GUI lock and disabled plugin")
+
+local osnir=companions[3]
+osnir.template_name,osnir.pos="hero_osnir",V.v(300,100)
+owner.osnir_enabled,owner.osnir_states=true,{}
+local checks=0
+local function osnir_permute(list,index)
+	if index<=#list then
+		for i=index,#list do
+			list[index],list[i]=list[i],list[index]
+			osnir_permute(list,index+1)
+			list[index],list[i]=list[i],list[index]
+		end
+		return
+	end
+	for i,e in ipairs(list) do widgets["hero_portrait_"..i]:set_hero_entity(e) end
+	gui.c_select_hero({},101)
+	assert(Input.keypressed(owner,config.osnir_hold_command_key,false) and gui.selected_entity==osnir)
+	local ctx={x=360+checks%3,y=100}
+	assert(gui.q_can_set_hero_rally(ctx));gui.c_set_rally(ctx)
+	assert(owner.osnir_states[osnir].hold and not owner.ground_selection)
+	assert(rawequal(owner.osnir_states[osnir].input_target,osnir.nav_rally.pos),"B click lost its manual destination")
+	checks=checks+1
+	assert(manual_voices == checks, "one accepted B click should authorize one voice")
+end
+for _,name in ipairs(story_heroes) do
+	denas.template_name=name;osnir_permute(companions,1)
+end
+for i,e in ipairs(companions) do widgets["hero_portrait_"..i]:set_hero_entity(e) end
+assert(checks == 24 * #story_heroes)
+Input.keypressed(owner,config.osnir_hold_command_key,false)
+assert(not gui.q_can_set_hero_rally({x=300,y=160}) and owner.ground_selection,"invalid B destination consumed intent")
+assert(manual_voices == checks, "selection or invalid move played a voice")
+gui.c_select_hero({},3)
+ctx={x=380,y=100};assert(gui.q_can_set_hero_rally(ctx));gui.c_set_rally(ctx)
+assert(not owner.osnir_states[osnir].hold,"normal selection inherited B hold")
+assert(rawequal(owner.osnir_states[osnir].input_target,osnir.nav_rally.pos),"ordinary click lost its manual destination")
+assert(manual_voices == checks + 1, "ordinary click did not authorize exactly one voice")
+Input.keypressed(owner,config.osnir_hold_command_key,true)
+assert(not owner.ground_selection,"B repeat armed another move")
+Input.keypressed(owner,config.osnir_hold_command_key,false)
+gui.c_down_dragable({x=300,y=100},osnir);gui.c_drag_entity({});gui.c_move_dragable({x=390,y=100})
+assert(owner.osnir_states[osnir].hold and not owner.ground_selection,"B drag lost one-shot hold")
+assert(rawequal(owner.osnir_states[osnir].input_target,osnir.nav_rally.pos),"B drag lost its manual destination")
+assert(manual_voices == checks + 2, "B drag did not authorize exactly one voice")
+Input.keypressed(owner,config.ground_command_key,false)
+assert(gui.selected_entity==illiana and owner.ground_selection.hero==illiana,"B displaced V selection")
+Input.keypressed(owner,"escape",false)
+assert(not owner.ground_selection)
+print("PASS: B selects Osnir in " .. checks .. " four-hero/story layouts; invalid click, repeat, ordinary selection, drag and V remain isolated")

@@ -13,6 +13,10 @@ package.loaded["klua.log"] = log
 love = { graphics = {} }
 IS_KR5, IS_TRILOGY, IS_SEQUEL, FPS, __CHAINED_SCRIPTS = false, false, true, 30, {}
 package.loaded.constants = assert(loadfile("modding/originals/all/constants.lua"))() or true
+local native_audio = ... == "native_audio"
+if native_audio then
+	package.loaded.sound_db = assert(loadfile("modding/scratch/runtime/osnir/sound_db.lua"))()
+end
 local E = {}
 package.loaded.entity_db = E
 local U = assert(loadfile("modding/originals/all/utils.lua"))()
@@ -21,10 +25,12 @@ local native_start, native_finished, native_facing = U.animation_start, U.animat
 local SU = assert(loadfile("modding/originals/all/script_utils.lua"))()
 package.loaded.script_utils = SU
 local P, GR, S = package.loaded.path_db, package.loaded.grid_db, package.loaded.sound_db
-function S:queue(event)
-	if event and H.sounds then H.sounds[#H.sounds + 1] = { event = event, ts = H.store.tick_ts } end
+if not native_audio then
+	function S:queue(event)
+		if event and H.sounds then H.sounds[#H.sounds + 1] = { event = event, ts = H.store.tick_ts } end
+	end
+	function S:stop() end
 end
-function S:stop() end
 function GR:cell_type(x, y) return H.blocked and TERRAIN_NOWALK or TERRAIN_LAND end
 function GR:cell_is(x, y, terrain) return require("bit").band(self:cell_type(x, y), terrain) ~= 0 end
 function P:nearest_nodes(x, y) return { { 1, 1, math.floor(x / 5) + 1, math.abs(y - 100) } } end
@@ -82,7 +88,9 @@ function U.find_foremost_enemy(entities, pos, min_range, max_range)
 end
 function U.unblock_target(store, e) if e.soldier then e.soldier.target_id = nil end end
 function SU.hero_level_up() return false end
-function SU.soldier_pick_melee_target() return nil end
+function SU.soldier_pick_melee_target(store, hero)
+	if H.pick_melee_target then return H.pick_melee_target(store, hero) end
+end
 function SU.soldier_go_back_step() return false end
 function SU.soldier_regen() end
 function SU.soldier_idle(store, e) U.animation_start(e, "idle", nil, store.tick_ts, true) end
@@ -106,7 +114,7 @@ function systems.main_script:on_update(dt, ts, store)
 end
 package.loaded.systems = systems
 local M = require("mods.illiana_patrol.main")
-M:install_hooks()
+if ... ~= "defer_hooks" then M:install_hooks() end
 simulation = {}
 function simulation:queue_insert_entity(e)
 	if e.bullet and H.before_queue then H.before_queue(e) end
