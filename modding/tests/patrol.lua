@@ -169,7 +169,7 @@ local bolin_hero = { template_name = "hero_bolin" }
 local bolin_portrait = { hero_entity = bolin_hero, size = { x = 100, y = 100 },
     view_to_screen = function(self, x, y) return 200 + x, 600 + y end }
 package.loaded.game_gui.window.ci = function() return { children = { bolin_portrait, portrait } } end
-M.enabled, M.bolin_enabled, M.compatible = true, true, true
+M.enabled, M.bolin_enabled = true, true
 M.bolin_states[bolin_hero] = { shot = {} }
 local before_route = M.states[hero].route
 local bolin_bounds = assert(UI.bounds(M, "hero_bolin"))
@@ -190,8 +190,8 @@ M:toggle_bolin()
 assert(not M.bolin_enabled and not M.enabled)
 M:toggle_bolin()
 assert(M.bolin_enabled and not M.enabled, "Bolin toggle depends on Illiana being enabled")
-M.compatible, M.bolin_enabled = false, false
+M.bolin_enabled = false
 love.mousepressed(bolin_bounds.x + 2, bolin_bounds.y + 2, 1)
-assert(not M.bolin_enabled, "Bolin button bypassed version guard")
+assert(M.bolin_enabled and not M.enabled, "Bolin button depends on Illiana being enabled")
 love.mousereleased(500, 300, 1)
-print("PASS: independent Bolin mouse toggle, pending-shot cleanup, unchanged Illiana route and version guard")
+print("PASS: independent Bolin mouse toggle, pending-shot cleanup, unchanged Illiana route")

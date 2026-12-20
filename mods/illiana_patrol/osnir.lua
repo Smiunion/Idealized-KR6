@@ -116,7 +116,7 @@ local function resume_from_melee(owner, hero, state)
 end
 
 function Osnir.update(owner, store)
-	if not owner.osnir_enabled or owner.compatible == false then Osnir.clear(owner); return end
+	if not owner.osnir_enabled then Osnir.clear(owner); return end
 	for _, hero in owner.entities:filter_iter(store.entities, "hero", "nav_rally") do
 		if hero.template_name == "hero_osnir" and hero.walk_attack then
 			local state = owner.osnir_states[hero]

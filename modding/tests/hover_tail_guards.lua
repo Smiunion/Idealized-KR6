@@ -2,7 +2,7 @@ local Rider = require("mods.illiana_patrol.rider")
 local Repeat = require("mods.illiana_patrol.mark_repeat")
 local config = require("mods.illiana_patrol.config")
 local store = { entities = {}, tick_ts = 20 }
-local owner = { states = {}, enabled = true, compatible = true, store = store }
+local owner = { states = {}, enabled = true, store = store }
 package.loaded.utils = { animation_finished = function() return false end }
 local function actor(id)
 	local hero = { id = id, template_name = "hero_illiana", health = {}, unit = {}, pos = {},
@@ -43,7 +43,7 @@ for _, item in ipairs({
 	rejected()
 	item[1][item[2]] = nil
 end
-for _, item in ipairs({ { owner, "enabled" }, { owner, "compatible" }, { config, "hover_attack_cancel" } }) do
+for _, item in ipairs({ { owner, "enabled" }, { config, "hover_attack_cancel" } }) do
 	reset(); item[1][item[2]] = false
 	rejected()
 	item[1][item[2]] = true

@@ -1,3 +1,7 @@
-# Idealized KR6 v1.28.1
+# Idealized KR6 v1.28.3
 
-新版 Steam 启动选项为 `-custom_script mods.idealized_kr6.main`. 请将发布包中的 `mods` 文件夹合并到游戏目录. 已经使用旧启动参数的安装也可直接升级.
+移除游戏版本白名单. 以后游戏更新时, 伊莉安娜, 博林, 奥赛尼尔和浮士德都会沿用原有配置. 快捷键和头像开关保持不变.
+
+已使用 Windows Steam 版 `3.00.018` (build `27301008`) 做离线回归. 如果后续更新改动了英雄脚本或接口, 相关功能仍可能需要适配.
+
+下载 `Idealized-KR6-v1.28.3.zip`, 将其中的 `mods` 文件夹合并到游戏目录. 已经配置过 Steam 启动选项的玩家可以直接启动游戏. 首次安装请在启动选项中加入 `-custom_script mods.idealized_kr6.main`.

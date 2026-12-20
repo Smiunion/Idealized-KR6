@@ -136,7 +136,7 @@ function Skills.install(owner)
 	local melee_target = SU.soldier_pick_melee_target
 	local pick, area = SU.soldier_pick_melee_attack, SU.y_soldier_do_single_area_attack
 	local function state_for(hero)
-		return owner.osnir_enabled and owner.compatible ~= false and owner.osnir_states[hero]
+		return owner.osnir_enabled and owner.osnir_states[hero]
 	end
 	local function cast(fn, store, hero, ...)
 		local state = state_for(hero)

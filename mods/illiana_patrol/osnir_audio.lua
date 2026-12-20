@@ -5,9 +5,10 @@ local shared_line = { HeroOsnirTauntIntro = true, HeroOsnirTauntSelect = true }
 local log_file = "osnir-audio.log"
 local samples
 
-function Audio.start_log(version)
+function Audio.start_log(version, game_version)
 	local fs = love.filesystem
-	if fs and fs.write and fs.append and fs.write(log_file, "Idealized KR6 " .. version .. "\n") then
+	local header = string.format("Idealized KR6 %s / game %s\n", version, tostring(game_version))
+	if fs and fs.write and fs.append and fs.write(log_file, header) then
 		samples = {}
 	end
 end

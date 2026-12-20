@@ -11,7 +11,7 @@ function Repeat.busy(hero)
 end
 
 local function eligible(owner, hero, state, store)
-	return config.mark_repeat_enabled and owner.enabled and owner.compatible and owner.store == store and
+	return config.mark_repeat_enabled and owner.enabled and owner.store == store and
 		not store.paused and not store.game_outcome and not owner.cinematic and not hero.health.dead and
 		not hero.pending_removal and hero.dragon and hero.pos ~= hero.dragon.pos and
 		not hero.mount_ts and hero.can_transfer ~= false

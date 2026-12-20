@@ -17,7 +17,6 @@ local Repeat = require("mods.illiana_patrol.mark_repeat")
 local Kite = require("mods.illiana_patrol.kite")
 local Drop = require("mods.illiana_patrol.drop")
 local M = {
-	compatible = true,
 	enabled = config.enabled,
 	bolin_enabled = config.bolin_enabled,
 	osnir_enabled = config.osnir_enabled,
@@ -31,7 +30,7 @@ local M = {
 	geometry = "curve",
 	states = setmetatable({}, { __mode = "k" }),
 	status = "Ready - select Illiana and move her",
-	version = "1.28.1"
+	version = "1.28.3"
 }
 
 local function copy(pos)
@@ -487,7 +486,7 @@ end
 
 function M:keypressed(key, isrepeat)
 	if Input.keypressed(self, key, isrepeat) then return end
-	if not isrepeat and key == config.bolin_mode_key and self.compatible then
+	if not isrepeat and key == config.bolin_mode_key then
 		self.bolin_rapid_only = not self.bolin_rapid_only
 		self:notice(self.bolin_rapid_only and "Bolin F6 ON - rapid fire only" or "Bolin F6 OFF - smoke mortar allowed")
 		return
@@ -499,44 +498,23 @@ function M:draw_status()
 end
 
 function M:toggle_faustus()
-	if not self.compatible then return end
 	self.faustus_enabled = not self.faustus_enabled
 	Faustus.clear()
 end
 
 function M:toggle_osnir()
-	if not self.compatible then return end
 	self.osnir_enabled = not self.osnir_enabled
 	Osnir.clear(self)
 end
 
 function M:toggle_bolin()
-	if not self.compatible then return end
 	self.bolin_enabled = not self.bolin_enabled
 	Bolin.clear(self)
 	print("[Idealized KR6] " .. self.bolin_status)
 end
 
-local supported_versions = {
-	["1.01.008"] = true,
-	["1.02.004"] = true,
-	["2.00.022"] = true,
-	["3.00.014"] = true,
-}
-
 function M:init()
-	require("mods.illiana_patrol.osnir_audio").start_log(self.version)
-	self.compatible = not version or supported_versions[version.string_short] == true
-	if not self.compatible then
-		self.enabled = false
-		self.bolin_enabled = false
-		self.osnir_enabled = false
-		self.faustus_enabled = false
-		Faustus.clear()
-		Bolin.clear(self)
-		Osnir.clear(self)
-		self.status = "Unverified game version - automatic controls unavailable"
-	end
+	require("mods.illiana_patrol.osnir_audio").start_log(self.version, version and version.string_short)
 	local draw = love.draw
 	love.draw = function(...)
 		draw(...)

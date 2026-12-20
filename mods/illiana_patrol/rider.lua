@@ -4,7 +4,7 @@ local pulses = {}
 local running = false
 
 local function eligible(owner, hero, state, store)
-	return config.hover_attack_cancel and owner.enabled and owner.compatible and owner.store == store and
+	return config.hover_attack_cancel and owner.enabled and owner.store == store and
 		not store.paused and not store.game_outcome and not owner.cinematic and
 		hero.template_name == "hero_illiana" and not hero.health.dead and not hero.pending_removal and
 		hero.dragon and hero.pos == hero.dragon.pos and not hero.mount_ts and not hero.transfer_arrived and

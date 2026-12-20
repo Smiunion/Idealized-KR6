@@ -1,5 +1,5 @@
 assert(loadfile("modding/scratch/runtime/version.lua"))()
-if version.string_short ~= "3.00.014" then print("SKIP: build without Faustus"); return end
+if tonumber(version.string_short:match("^(%d+)")) < 3 then print("SKIP: build without Faustus"); return end
 
 local H = assert(loadfile("modding/tests/bolin_harness.lua"))("defer_hooks")
 local M, U = H.M, H.U

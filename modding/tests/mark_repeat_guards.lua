@@ -1,7 +1,7 @@
 local Repeat = require("mods.illiana_patrol.mark_repeat")
 local config = require("mods.illiana_patrol.config")
 local store = { entities = {}, tick_ts = 20 }
-local owner = { states = {}, enabled = true, compatible = true, mode = "patrol", store = store }
+local owner = { states = {}, enabled = true, mode = "patrol", store = store }
 package.loaded.utils = { animation_finished = function() return false end }
 local function actor(id)
 	local hero = { id = id, health = {}, pos = {}, nav_rally = {} }
@@ -59,14 +59,14 @@ for _, entity in ipairs({ h1, d1 }) do
 	assert(not d1.chase and entity.cast_ult, "mark cancellation erased a native breath request")
 	entity.cast_ult = nil
 end
-for _, flag in ipairs({ "cinematic", "disabled", "dead", "version" }) do
+for _, flag in ipairs({ "cinematic", "disabled", "dead" }) do
 	reset()
-	owner.cinematic, owner.enabled, owner.compatible = flag == "cinematic", flag ~= "disabled", flag ~= "version"
+	owner.cinematic, owner.enabled = flag == "cinematic", flag ~= "disabled"
 	h1.health.dead, h1.nav_rally.new = flag == "dead", flag == "manual"
 	Repeat.before_tick(owner, store); Repeat.record(owner, b1, store); Repeat.after_tick(store)
 	assert(not d1.chase and not s1.mark_shot, flag .. " admitted a pulse")
 end
-owner.cinematic, owner.enabled, owner.compatible, h1.health.dead, h1.nav_rally.new = nil, true, true, false, false
+owner.cinematic, owner.enabled, h1.health.dead, h1.nav_rally.new = nil, true, false, false
 
 reset()
 h1.nav_rally.new = true

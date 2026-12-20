@@ -6,12 +6,13 @@ local Drop = require("mods.illiana_patrol.drop")
 local Road = require("mods.illiana_patrol.road")
 assert(loadfile("modding/scratch/runtime/version.lua"))()
 local maps = { { 14 }, { 15 } }
-if version.string_short == "2.00.022" or version.string_short == "3.00.014" then
+local major = tonumber(version.string_short:match("^(%d+)"))
+if major >= 2 then
 	for _, entry in ipairs({ { 19 }, { 20 }, { 21 }, { 21, "grid_wave6" }, { 21, "grid_wave_boss" } }) do
 		maps[#maps + 1] = entry
 	end
 end
-if version.string_short == "3.00.014" then
+if major >= 3 then
 	for level = 22, 24 do maps[#maps + 1] = { level } end
 end
 for _, entry in ipairs(maps) do

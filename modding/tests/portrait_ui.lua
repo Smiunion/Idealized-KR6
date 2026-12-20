@@ -8,7 +8,7 @@ local Artwork = require("mods.illiana_patrol.artwork")
 local config = require("mods.illiana_patrol.config")
 local hero = { template_name = "hero_illiana", dragon = { ranged = { attacks = { {}, { ts = -12, cooldown = 12 } } } },
 	timed_attacks = { list = { {}, {}, { ts = -35, cooldown = 35 } } } }
-local owner = { store = { tick_ts = 0 }, enabled = true, compatible = true, bolin_enabled = true, bolin_rapid_only = false, mode = "patrol" }
+local owner = { store = { tick_ts = 0 }, enabled = true, bolin_enabled = true, bolin_rapid_only = false, mode = "patrol" }
 local state = {}
 owner.states = { [hero] = state }
 local toggles, loads, draws, markers = 0, 0, {}, 0
@@ -167,10 +167,10 @@ local before_markers = markers
 UI.draw(owner)
 assert(draws[#draws] == "bolin-off.png" and markers == before_markers + 1,
 	"disabled automation lost its stored skill-mode indication")
-owner.compatible, owner.enabled = false, false
+owner.enabled = false
 UI.draw(owner)
 assert(draws[#draws - 1] == "skills-off.png" and draws[#draws] == "bolin-off.png")
-assert(markers == before_markers + 1, "incompatible mode advertised active controls")
+assert(markers == before_markers + 2, "disabling Illiana hid the stored Bolin skill mode")
 owner.ui_images.skills = nil
 local load_artwork = Artwork.load
 Artwork.load = function(name)
@@ -196,7 +196,7 @@ assert(UI.progress(owner, hero, "mark") == 1)
 mark.disabled = true
 local progress, learned = UI.progress(owner, hero, "mark")
 assert(progress == 0 and not learned)
-owner.enabled, owner.compatible = true, true
+owner.enabled = true
 owner.states = { [hero] = state }
 state.manual_ground, state.pending_ground = true, { x = 10, y = 20 }
 assert(UI.ground_active(owner, hero), "accepted ground destination did not light the icons")
@@ -264,7 +264,7 @@ print("PASS: Osnir native skill icon, independent click toggle, no labels/toolti
 if data.data_upgrades.hero_faustus then
 	assert(data.data_upgrades.hero_faustus.skill_c.img == "hero_faustus_skill_icon_03")
 	local faustus = portrait({ template_name = "hero_faustus", hero = { skills = { skill_c = { level = 0 } } } }, 4)
-	owner.enabled, owner.compatible, owner.faustus_enabled = true, true, true
+	owner.enabled, owner.faustus_enabled = true, true
 	owner.bolin_enabled, owner.osnir_enabled = true, true
 	owner.ui_images = nil
 	function owner:toggle_faustus() self.faustus_enabled = not self.faustus_enabled end
